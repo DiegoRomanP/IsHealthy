@@ -1,0 +1,12 @@
+{
+  "name": "isfitness",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev:web": "pnpm --filter isfitness-web dev",
+    "dev:mobile": "pnpm --filter isfitness-mobile start",
+    "dev:api": "uvicorn isfitness.main:app --reload --app-dir apps/api/src",
+    "test": "pnpm -r --if-present test",
+    "lint": "pnpm -r lint"
+  }
+}

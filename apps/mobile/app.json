@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "IsFitNess",
+    "slug": "isfitness",
+    "version": "0.0.0",
+    "scheme": "isfitness",
+    "platforms": ["ios", "android"],
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "IsFitNess usa la cámara para fotografiar la etiqueta del producto y analizar su score."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "IsFitNess accede a tus fotos para elegir la imagen de una etiqueta o adjuntarla a tus publicaciones."
+        }
+      ]
+    ]
+  }
+}

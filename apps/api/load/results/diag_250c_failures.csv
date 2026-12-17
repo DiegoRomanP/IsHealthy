@@ -1,0 +1,6 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+GET,/api/v1/posts/[id],CatchResponseError('post -> 0'),7,2026-12-17T08:52:04Z,2026-12-17T08:52:04Z
+POST,/api/v1/analysis,CatchResponseError('analysis -> 0'),149,2026-12-17T08:52:04Z,2026-12-17T08:52:15Z
+GET,/api/v1/posts/[id]/comments,CatchResponseError('comments -> 0'),12,2026-12-17T08:52:03Z,2026-12-17T08:52:04Z
+GET,/api/v1/feed,CatchResponseError('feed -> 0'),1151,2026-12-17T08:52:03Z,2026-12-17T08:52:15Z
+GET,/api/v1/products?q,CatchResponseError('search -> 0'),141,2026-12-17T08:52:04Z,2026-12-17T08:52:15Z

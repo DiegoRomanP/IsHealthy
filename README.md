@@ -1,0 +1,96 @@
+# IsFitNess
+
+Red social de análisis de salud de productos. Los usuarios fotografían envases
+de alimentos; Gemini extrae los ingredientes de la imagen; un motor
+determinista los califica y la comunidad comparte, comenta y descubre
+productos saludables.
+
+## Stack
+
+| Capa | Tecnología |
+|---|---|
+| Web | React + Vite + TypeScript |
+| Móvil | React Native + Expo + TypeScript |
+| API | Python FastAPI (arquitectura hexagonal) |
+| Base de datos | PostgreSQL |
+| Caché | Redis |
+| Almacenamiento de objetos | MinIO |
+
+## Estructura del monorepo
+
+```
+IsFitNess/
+├── apps/
+│   ├── web/        # Frontend React + Vite + TS
+│   ├── mobile/     # App React Native + Expo + TS
+│   └── api/        # API Python FastAPI (hexagonal)
+│       └── load/   # Pruebas de carga (Locust)
+├── packages/
+│   └── shared/     # Tipos TS generados del OpenAPI
+├── docker-compose.yml
+├── pnpm-workspace.yaml
+└── .env.example
+```
+
+## Setup
+
+1. Levantar infraestructura (PostgreSQL, Redis, MinIO):
+
+   ```bash
+   docker compose up -d
+   # mínimo para la API: docker compose up -d postgres redis
+   ```
+
+2. Copiar variables de entorno y revisarlas:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   > **Importante:** fuera de entorno `dev` la API falla al arrancar si
+   > `JWT_SECRET` sigue siendo `change-me`. Define `JWT_SECRET` (y
+   > `ENVIRONMENT`) en el `.env` antes de levantar producción/staging.
+
+3. Instalar la API y sus dependencias (dentro de un venv de `apps/api`):
+
+   ```bash
+   cd apps/api
+   pip install -e ".[dev]"
+   alembic upgrade head          # migraciones → head (0003)
+   uvicorn isfitness.main:app --port 8000
+   ```
+
+   La API queda en `http://localhost:8000` (base `/api/v1`; health en
+   `GET /health`). Sin `GEMINI_API_KEY` el analizador usa un extractor
+   determinista local (modo dev, sin red).
+
+4. Frontends (en la raíz, con pnpm instalado):
+
+   ```bash
+   pnpm dev:web       # frontend web (Vite)
+   pnpm dev:mobile    # app móvil (Expo)
+   ```
+
+   Ambos clientes tienen **modo mock** para desarrollar sin backend:
+   `VITE_USE_MOCK=true` en `apps/web/.env` y
+   `EXPO_PUBLIC_USE_MOCK=true` en `apps/mobile` (ver sus `.env.example`).
+
+## Tests
+
+```bash
+cd apps/api && pytest -q          # 59 tests (casos de uso, sin red)
+```
+
+## Pruebas de carga
+
+```bash
+cd apps/api/load && locust -H http://localhost:8000
+```
+
+## Endpoints destacados
+
+- `POST /api/v1/images` (Bearer, multipart `image`, jpeg/png/webp ≤ 8 MB)
+  → `201 {image_id, url}`; `GET /api/v1/images/{image_id}` es público y
+  sirve los bytes — así se suben y muestran las fotos de los posts.
+- `POST /api/v1/analysis` (foto del envase) · feed · posts · likes ·
+  comments · products. Contrato completo en `docs/api.md`.

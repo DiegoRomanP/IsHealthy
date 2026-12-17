@@ -1,0 +1,58 @@
+"""Settings (pydantic-settings) + wiring de adaptadores.
+
+Lee `.env` de la raíz del monorepo si existe (y `apps/api/.env` como
+fallback); los defaults coinciden con `.env.example`, así que el entorno
+funciona sin configuración extra.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_PACKAGE_DIR = Path(__file__).resolve()
+_REPO_ENV_FILE = _PACKAGE_DIR.parents[5] / ".env"  # IsFitNess/.env
+_API_ENV_FILE = _PACKAGE_DIR.parents[3] / ".env"  # apps/api/.env
+
+_ENV_FILE: tuple[str, ...] = tuple(
+    str(p) for p in (_REPO_ENV_FILE, _API_ENV_FILE) if p.is_file()
+)
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=_ENV_FILE if _ENV_FILE else None,
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    database_url: str = (
+        "postgresql+psycopg://isfitness:isfitness@localhost:5432/isfitness"
+    )
+    redis_url: str = "redis://localhost:6379/0"
+    environment: str = "dev"  # dev | prod (ENVIRONMENT)
+    jwt_secret: str = "change-me"
+    access_token_expire_days: int = 7
+    cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8081"]
+
+    # Gemini Vision (vacío → FakeGeminiExtractor determinista, sin red).
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+
+    # S3/MinIO para imágenes originales (defaults del .env.example).
+    s3_endpoint: str = "http://localhost:9000"
+    s3_access_key: str = "minioadmin"
+    s3_secret_key: str = "minioadmin"
+    s3_bucket: str = "isfitness-media"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    settings = Settings()
+    if settings.jwt_secret == "change-me" and settings.environment != "dev":
+        raise RuntimeError(
+            "JWT_SECRET no puede ser 'change-me' fuera de dev: define "
+            "JWT_SECRET (y ENVIRONMENT) en el .env antes de arrancar."
+        )
+    return settings

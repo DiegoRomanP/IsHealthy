@@ -1,0 +1,327 @@
+"""DI con FastAPI Depends: session, repos, adaptadores y casos de uso.
+
+Ningún router instancia un adaptador directamente (docs/architecture.md §5).
+"""
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from functools import lru_cache
+
+from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from isfitness.application.errors import UnauthorizedError
+from isfitness.application.use_cases.analyze_product_photo import AnalyzeProductPhoto
+from isfitness.application.use_cases.create_comment import CreateComment
+from isfitness.application.use_cases.create_post import CreatePost
+from isfitness.application.use_cases.delete_post import DeletePost
+from isfitness.application.use_cases.get_feed import GetFeed
+from isfitness.application.use_cases.get_image import GetImage
+from isfitness.application.use_cases.get_me import GetMe
+from isfitness.application.use_cases.get_post import GetPost
+from isfitness.application.use_cases.get_product import GetProduct
+from isfitness.application.use_cases.like_post import LikePost
+from isfitness.application.use_cases.list_comments import ListComments
+from isfitness.application.use_cases.login_user import LoginUser
+from isfitness.application.use_cases.register_user import RegisterUser
+from isfitness.application.use_cases.score_product import ScoreProduct
+from isfitness.application.use_cases.search_products import SearchProducts
+from isfitness.application.use_cases.unlike_post import UnlikePost
+from isfitness.application.use_cases.upload_image import UploadImage
+from isfitness.domain.entities.user import User
+from isfitness.domain.ports.cache import AnalysisCache
+from isfitness.domain.ports.clock import Clock
+from isfitness.domain.ports.extractor import ProductExtractor
+from isfitness.domain.ports.hasher import PasswordHasher
+from isfitness.domain.ports.repositories import (
+    CommentRepository,
+    IngredientRepository,
+    LikeRepository,
+    PostRepository,
+    ProductRepository,
+    UserRepository,
+)
+from isfitness.domain.ports.storage import ImageStorage, PostImageStorage
+from isfitness.domain.ports.token import TokenService
+from isfitness.infrastructure.auth.clock import SystemClock
+from isfitness.infrastructure.auth.hasher import PasslibPasswordHasher
+from isfitness.infrastructure.auth.token import JoseTokenService
+from isfitness.infrastructure.cache.analysis_cache import RedisAnalysisCache
+from isfitness.infrastructure.cache.feed_cache import RedisFeedCache
+from isfitness.infrastructure.config import Settings, get_settings
+from isfitness.infrastructure.persistence.engine import get_session_factory
+from isfitness.infrastructure.persistence.repositories import (
+    SqlAlchemyCommentRepository,
+    SqlAlchemyIngredientRepository,
+    SqlAlchemyLikeRepository,
+    SqlAlchemyPostRepository,
+    SqlAlchemyProductRepository,
+    SqlAlchemyUserRepository,
+)
+from isfitness.infrastructure.storage.minio_storage import MinioStorage
+from isfitness.infrastructure.vision.fake_extractor import FakeGeminiExtractor
+from isfitness.infrastructure.vision.gemini_client import GeminiVisionClient
+
+_bearer_scheme = HTTPBearer(auto_error=False)
+
+
+async def get_db() -> AsyncIterator[AsyncSession]:
+    async with get_session_factory()() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+
+
+def get_settings_dep() -> Settings:
+    return get_settings()
+
+
+def get_user_repo(db: AsyncSession = Depends(get_db)) -> UserRepository:
+    return SqlAlchemyUserRepository(db)
+
+
+def get_post_repo(db: AsyncSession = Depends(get_db)) -> PostRepository:
+    return SqlAlchemyPostRepository(db)
+
+
+def get_comment_repo(db: AsyncSession = Depends(get_db)) -> CommentRepository:
+    return SqlAlchemyCommentRepository(db)
+
+
+def get_like_repo(db: AsyncSession = Depends(get_db)) -> LikeRepository:
+    return SqlAlchemyLikeRepository(db)
+
+
+def get_product_repo(db: AsyncSession = Depends(get_db)) -> ProductRepository:
+    return SqlAlchemyProductRepository(db)
+
+
+def get_ingredient_repo(db: AsyncSession = Depends(get_db)) -> IngredientRepository:
+    return SqlAlchemyIngredientRepository(db)
+
+
+@lru_cache
+def _get_feed_cache_singleton() -> RedisFeedCache:
+    return RedisFeedCache(get_settings().redis_url)
+
+
+def get_feed_cache() -> RedisFeedCache:
+    return _get_feed_cache_singleton()
+
+
+@lru_cache
+def _get_analysis_cache_singleton() -> RedisAnalysisCache:
+    return RedisAnalysisCache(get_settings().redis_url)
+
+
+def get_analysis_cache() -> AnalysisCache:
+    return _get_analysis_cache_singleton()
+
+
+@lru_cache
+def _get_extractor_singleton() -> ProductExtractor:
+    settings = get_settings()
+    if settings.gemini_api_key:
+        return GeminiVisionClient(settings.gemini_api_key, settings.gemini_model)
+    # Sin GEMINI_API_KEY: extractor determinista, sin red (dev y tests).
+    return FakeGeminiExtractor()
+
+
+def get_extractor() -> ProductExtractor:
+    return _get_extractor_singleton()
+
+
+def _build_minio_storage(settings: Settings) -> MinioStorage:
+    endpoint = settings.s3_endpoint
+    host = endpoint.split("://", 1)[-1]
+    return MinioStorage(
+        endpoint=host,
+        access_key=settings.s3_access_key,
+        secret_key=settings.s3_secret_key,
+        bucket=settings.s3_bucket,
+        secure=endpoint.startswith("https"),
+    )
+
+
+def get_storage(settings: Settings = Depends(get_settings_dep)) -> ImageStorage:
+    return _build_minio_storage(settings)
+
+
+def get_post_image_storage(
+    settings: Settings = Depends(get_settings_dep),
+) -> PostImageStorage:
+    return _build_minio_storage(settings)
+
+
+def get_hasher() -> PasswordHasher:
+    return PasslibPasswordHasher()
+
+
+def get_clock() -> Clock:
+    return SystemClock()
+
+
+def get_token_service(settings: Settings = Depends(get_settings_dep)) -> TokenService:
+    return JoseTokenService(
+        secret=settings.jwt_secret,
+        expire_days=settings.access_token_expire_days,
+    )
+
+
+def get_token_user_id(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    tokens: TokenService = Depends(get_token_service),
+) -> str:
+    if credentials is None or not credentials.credentials:
+        raise UnauthorizedError("Token requerido")
+    user_id = tokens.decode_user_id(credentials.credentials)
+    if user_id is None:
+        raise UnauthorizedError("Token inválido o expirado")
+    return user_id
+
+
+async def get_current_user(
+    user_id: str = Depends(get_token_user_id),
+    users: UserRepository = Depends(get_user_repo),
+) -> User:
+    user = await users.get_by_id(user_id)
+    if user is None:
+        raise UnauthorizedError("Token inválido o expirado")
+    return user
+
+
+def get_register_user(
+    users: UserRepository = Depends(get_user_repo),
+    hasher: PasswordHasher = Depends(get_hasher),
+    tokens: TokenService = Depends(get_token_service),
+    clock: Clock = Depends(get_clock),
+) -> RegisterUser:
+    return RegisterUser(users, hasher, tokens, clock)
+
+
+def get_login_user(
+    users: UserRepository = Depends(get_user_repo),
+    hasher: PasswordHasher = Depends(get_hasher),
+    tokens: TokenService = Depends(get_token_service),
+) -> LoginUser:
+    return LoginUser(users, hasher, tokens)
+
+
+def get_get_me(users: UserRepository = Depends(get_user_repo)) -> GetMe:
+    return GetMe(users)
+
+
+def get_create_post(
+    posts: PostRepository = Depends(get_post_repo),
+    products: ProductRepository = Depends(get_product_repo),
+    images: PostImageStorage = Depends(get_post_image_storage),
+    feed_cache: RedisFeedCache = Depends(get_feed_cache),
+    clock: Clock = Depends(get_clock),
+) -> CreatePost:
+    return CreatePost(posts, products, images, feed_cache, clock)
+
+
+def get_get_post(
+    posts: PostRepository = Depends(get_post_repo),
+    users: UserRepository = Depends(get_user_repo),
+    comments: CommentRepository = Depends(get_comment_repo),
+    likes: LikeRepository = Depends(get_like_repo),
+    products: ProductRepository = Depends(get_product_repo),
+) -> GetPost:
+    return GetPost(posts, users, comments, likes, products)
+
+
+def get_delete_post(
+    posts: PostRepository = Depends(get_post_repo),
+    feed_cache: RedisFeedCache = Depends(get_feed_cache),
+) -> DeletePost:
+    return DeletePost(posts, feed_cache)
+
+
+def get_get_feed(
+    posts: PostRepository = Depends(get_post_repo),
+    users: UserRepository = Depends(get_user_repo),
+    comments: CommentRepository = Depends(get_comment_repo),
+    likes: LikeRepository = Depends(get_like_repo),
+    products: ProductRepository = Depends(get_product_repo),
+    feed_cache: RedisFeedCache = Depends(get_feed_cache),
+) -> GetFeed:
+    return GetFeed(posts, users, comments, likes, products, feed_cache)
+
+
+def get_list_comments(
+    posts: PostRepository = Depends(get_post_repo),
+    comments: CommentRepository = Depends(get_comment_repo),
+    users: UserRepository = Depends(get_user_repo),
+) -> ListComments:
+    return ListComments(posts, comments, users)
+
+
+def get_create_comment(
+    posts: PostRepository = Depends(get_post_repo),
+    comments: CommentRepository = Depends(get_comment_repo),
+    clock: Clock = Depends(get_clock),
+) -> CreateComment:
+    return CreateComment(posts, comments, clock)
+
+
+def get_like_post(
+    posts: PostRepository = Depends(get_post_repo),
+    likes: LikeRepository = Depends(get_like_repo),
+    clock: Clock = Depends(get_clock),
+) -> LikePost:
+    return LikePost(posts, likes, clock)
+
+
+def get_unlike_post(
+    posts: PostRepository = Depends(get_post_repo),
+    likes: LikeRepository = Depends(get_like_repo),
+) -> UnlikePost:
+    return UnlikePost(posts, likes)
+
+
+def get_score_product(
+    ingredients: IngredientRepository = Depends(get_ingredient_repo),
+) -> ScoreProduct:
+    return ScoreProduct(ingredients)
+
+
+def get_analyze_product_photo(
+    extractor: ProductExtractor = Depends(get_extractor),
+    ingredients: IngredientRepository = Depends(get_ingredient_repo),
+    products: ProductRepository = Depends(get_product_repo),
+    storage: ImageStorage = Depends(get_storage),
+    analysis_cache: AnalysisCache = Depends(get_analysis_cache),
+    clock: Clock = Depends(get_clock),
+) -> AnalyzeProductPhoto:
+    return AnalyzeProductPhoto(
+        extractor, ingredients, products, storage, analysis_cache, clock
+    )
+
+
+def get_get_product(
+    products: ProductRepository = Depends(get_product_repo),
+) -> GetProduct:
+    return GetProduct(products)
+
+
+def get_search_products(
+    products: ProductRepository = Depends(get_product_repo),
+) -> SearchProducts:
+    return SearchProducts(products)
+
+
+def get_upload_image(
+    storage: PostImageStorage = Depends(get_post_image_storage),
+) -> UploadImage:
+    return UploadImage(storage)
+
+
+def get_get_image(
+    storage: PostImageStorage = Depends(get_post_image_storage),
+) -> GetImage:
+    return GetImage(storage)
