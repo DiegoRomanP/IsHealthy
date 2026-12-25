@@ -1,8 +1,18 @@
 import { z } from 'zod';
-import { ApiError, type ApiBackend, type ImageInput, type ListParams, type SearchParams } from './backend';
+import {
+  ApiError,
+  type AnalyzeImageOptions,
+  type ApiBackend,
+  type FeedParams,
+  type ImageInput,
+  type ListParams,
+  type SearchParams,
+} from './backend';
 import { clearToken, getToken } from './token';
 import { getMockImageUrl, mockBackend } from './mock';
 import {
+  alternativesResponseSchema,
+  analysisJobSchema,
   analysisResponseSchema,
   authResponseSchema,
   commentResponseSchema,
@@ -14,18 +24,16 @@ import {
   postResponseSchema,
   productResponseSchema,
   productsResponseSchema,
+  verificationSummarySchema,
 } from './schemas';
-
-/**
- * Cliente HTTP del contrato v1 (.docs/backend/api.md) con el mismo patrón mock-first
- * del web: USE_MOCK (default) devuelve el backend en memoria; si no, fetch
- * real con Bearer token y validación Zod de cada respuesta.
- */
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000/api/v1';
 const USE_MOCK = (process.env.EXPO_PUBLIC_USE_MOCK ?? 'true') !== 'false';
 
-// ---------- fetch + normalización de errores ----------
+const confirmVisualMatchResponseSchema = z.object({
+  job: analysisJobSchema,
+  analysis: analysisResponseSchema.nullable().optional(),
+});
 
 interface ApiErrorBody {
   detail?: unknown;
@@ -65,7 +73,7 @@ async function readApiError(response: Response): Promise<ApiError> {
       if (typeof body.code === 'string') code = body.code;
     }
   } catch {
-    // sin cuerpo JSON → mensaje genérico
+    return new ApiError(response.status, code, message);
   }
   return new ApiError(response.status, code, message);
 }
@@ -95,10 +103,7 @@ async function request<S extends z.ZodTypeAny>(
     }
     throw await readApiError(response);
   }
-  const data: unknown =
-    response.status === 204
-      ? undefined
-      : await readJson(response);
+  const data: unknown = response.status === 204 ? undefined : await readJson(response);
   const result = schema.safeParse(data);
   if (!result.success) {
     throw new ApiError(500, 'INTERNAL_ERROR', 'Respuesta del servidor inválida');
@@ -110,6 +115,7 @@ async function uploadMultipart<S extends z.ZodTypeAny>(
   path: string,
   image: ImageInput,
   schema: S,
+  fields?: Record<string, string>,
 ): Promise<z.infer<S>> {
   const token = await getToken();
   const form = new FormData();
@@ -118,6 +124,11 @@ async function uploadMultipart<S extends z.ZodTypeAny>(
     type: image.mimeType,
     name: image.fileName ?? 'upload.jpg',
   } as unknown as Blob);
+  if (fields) {
+    for (const [key, value] of Object.entries(fields)) {
+      form.append(key, value);
+    }
+  }
   let response: Response;
   try {
     response = await fetch(`${BASE_URL}${path}`, {
@@ -142,16 +153,15 @@ async function uploadMultipart<S extends z.ZodTypeAny>(
   return result.data;
 }
 
-function withQuery(params: ListParams | SearchParams): string {
+function withQuery(params: ListParams | FeedParams | SearchParams): string {
   const query = new URLSearchParams();
   if ('q' in params && params.q) query.set('q', params.q);
+  if ('post_type' in params && params.post_type) query.set('post_type', params.post_type);
   if (params.limit !== undefined) query.set('limit', String(Math.trunc(params.limit)));
   if (params.cursor) query.set('cursor', params.cursor);
   const encoded = query.toString();
   return encoded ? `?${encoded}` : '';
 }
-
-// ---------- backend HTTP ----------
 
 const httpBackend: ApiBackend = {
   register(input) {
@@ -163,7 +173,7 @@ const httpBackend: ApiBackend = {
   getMe() {
     return request('/auth/me', meResponseSchema);
   },
-  getFeed(params: ListParams) {
+  getFeed(params: FeedParams) {
     return request(`/feed${withQuery(params)}`, feedResponseSchema);
   },
   createPost(input) {
@@ -193,8 +203,18 @@ const httpBackend: ApiBackend = {
   unlikePost(postId: string) {
     return request(`/posts/${encodeURIComponent(postId)}/like`, z.void(), { method: 'DELETE' });
   },
-  analyzeImage(image: ImageInput) {
-    return uploadMultipart('/analysis', image, analysisResponseSchema);
+  analyzeImage(image: ImageInput, options?: AnalyzeImageOptions) {
+    const fields: Record<string, string> = {};
+    const trimmedBarcode = options?.barcode?.trim();
+    if (trimmedBarcode) fields.barcode = trimmedBarcode;
+    if (options?.forceOcr) fields.force_ocr = 'true';
+    return uploadMultipart('/analysis', image, analysisResponseSchema, fields);
+  },
+  confirmVisualMatch(jobId, input) {
+    return request(`/analysis/jobs/${encodeURIComponent(jobId)}/confirm`, confirmVisualMatchResponseSchema, {
+      method: 'POST',
+      json: input,
+    });
   },
   uploadImage(image: ImageInput) {
     return uploadMultipart('/images', image, imageUploadResponseSchema);
@@ -202,15 +222,26 @@ const httpBackend: ApiBackend = {
   getProduct(id: string) {
     return request(`/products/${encodeURIComponent(id)}`, productResponseSchema);
   },
+  verifyProduct(productId, input) {
+    return request(`/products/${encodeURIComponent(productId)}/verify`, verificationSummarySchema, {
+      method: 'POST',
+      json: input,
+    });
+  },
+  getProductAlternatives(productId, limit = 10) {
+    const query = new URLSearchParams({ limit: String(Math.trunc(limit)) });
+    return request(
+      `/products/${encodeURIComponent(productId)}/alternatives?${query.toString()}`,
+      alternativesResponseSchema,
+    );
+  },
   searchProducts(params: SearchParams) {
     return request(`/products${withQuery(params)}`, productsResponseSchema);
   },
 };
 
-/** Backend activo: mock (default) o HTTP real según EXPO_PUBLIC_USE_MOCK. */
 export const api: ApiBackend = USE_MOCK ? mockBackend : httpBackend;
 
-/** URL para renderizar una imagen: URI local del asset en mock, endpoint de imágenes en real. */
 export function imageUrl(imageId: string): string | null {
   if (USE_MOCK) return getMockImageUrl(imageId);
   return `${BASE_URL}/images/${encodeURIComponent(imageId)}`;

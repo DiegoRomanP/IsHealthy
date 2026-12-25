@@ -1,8 +1,7 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../services/api';
-import type { ProductsResponse } from '../../services/schemas';
+import type { ProductsResponse, VerifyProductRequest } from '../../services/schemas';
 
-/** Búsqueda paginada de productos (GET /products?q=) — espejo del contrato v1. */
 export function useProductSearch(query: string) {
   const q = query.trim();
   return useInfiniteQuery({
@@ -19,7 +18,6 @@ export function useProductSearch(query: string) {
   });
 }
 
-/** Detalle de producto (GET /products/{id}). */
 export function useProduct(id: string) {
   return useQuery({
     queryKey: ['product', id],
@@ -27,5 +25,25 @@ export function useProduct(id: string) {
     enabled: id !== '',
     staleTime: 60 * 1000,
     retry: false,
+  });
+}
+
+export function useProductAlternatives(productId: string, limit = 10) {
+  return useQuery({
+    queryKey: ['product-alternatives', productId, limit],
+    queryFn: () => api.getProductAlternatives(productId, limit),
+    enabled: productId !== '',
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+}
+
+export function useVerifyProduct(productId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: VerifyProductRequest) => api.verifyProduct(productId, input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['product', productId] });
+    },
   });
 }

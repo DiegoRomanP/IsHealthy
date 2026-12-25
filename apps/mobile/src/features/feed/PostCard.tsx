@@ -4,21 +4,16 @@ import { Image } from 'expo-image';
 import { Avatar } from '../../components/ui/Avatar';
 import { ScoreBadge } from '../../components/ui/ScoreBadge';
 import { timeAgo } from '../../lib/format';
+import { postTypeMeta } from '../../lib/labels';
 import { classificationLabels } from '../../lib/score';
 import { imageUrl } from '../../services/api';
 import type { Post } from '../../services/schemas';
 import { colors, radius, spacing } from '../../styles/theme';
 
-/**
- * Tarjeta de post del feed — espejo del PostCard del web: like optimista,
- * chip de producto con ScoreBadge y enlace al detalle para comentarios.
- */
-
 interface PostCardProps {
   post: Post;
   onToggleLike: (post: Post) => void;
   likePending?: boolean;
-  /** Presente solo en posts propios: pide confirmación antes de borrar. */
   onDelete?: () => void;
   deletePending?: boolean;
 }
@@ -32,6 +27,8 @@ export function PostCard({
 }: PostCardProps): JSX.Element {
   const imageSrc = post.image_id !== null ? imageUrl(post.image_id) : null;
   const product = post.product;
+  const alternative = post.alternative_product ?? null;
+  const typeBadge = postTypeMeta[post.post_type];
 
   const confirmDelete = (): void => {
     if (onDelete === undefined) return;
@@ -48,6 +45,9 @@ export function PostCard({
         <View style={styles.headerText}>
           <Text style={styles.username}>{post.user.username}</Text>
           <Text style={styles.time}>{timeAgo(post.created_at)}</Text>
+        </View>
+        <View style={[styles.typeBadge, { backgroundColor: typeBadge.bg }]}>
+          <Text style={[styles.typeBadgeText, { color: typeBadge.fg }]}>{typeBadge.label}</Text>
         </View>
         {onDelete !== undefined ? (
           <Pressable
@@ -89,6 +89,28 @@ export function PostCard({
         </Pressable>
       ) : null}
 
+      {alternative !== null ? (
+        <Pressable
+          onPress={() => router.push(`/product/${alternative.id}`)}
+          accessibilityRole="button"
+          accessibilityLabel={`Ver alternativa ${alternative.name}`}
+          style={({ pressed }) => [styles.altCard, pressed && { opacity: 0.75 }]}
+        >
+          <View style={styles.productChipText}>
+            <Text style={styles.altLabel}>Alternativa más saludable</Text>
+            <Text style={styles.productName}>{alternative.name}</Text>
+            {alternative.brand !== null ? <Text style={styles.productBrand}>{alternative.brand}</Text> : null}
+          </View>
+          {alternative.score !== null ? (
+            <ScoreBadge
+              score={alternative.score}
+              classification={alternative.classification !== null ? classificationLabels[alternative.classification] : undefined}
+              size="sm"
+            />
+          ) : null}
+        </Pressable>
+      ) : null}
+
       <View style={styles.footer}>
         <Pressable
           onPress={() => onToggleLike(post)}
@@ -119,8 +141,16 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   headerText: { gap: 1, flex: 1 },
+  typeBadge: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+  },
+  typeBadgeText: { fontSize: 11, fontWeight: '700' },
   deleteText: { fontSize: 13, color: colors.bad, fontWeight: '600' },
   username: { fontWeight: '700', fontSize: 15, color: colors.text },
   time: { fontSize: 12, color: colors.textMuted },
@@ -140,6 +170,18 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
   },
+  altCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.okSoft,
+    borderColor: colors.ok,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  altLabel: { fontSize: 11, fontWeight: '700', color: colors.ok },
   productChipText: { flex: 1, gap: 1 },
   productName: { fontWeight: '600', fontSize: 14, color: colors.text },
   productBrand: { fontSize: 12, color: colors.textMuted },
