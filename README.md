@@ -58,18 +58,26 @@ IsFitNess/
    > cliente (la API solo confía en el salto más a la derecha, nunca en
    > valores aportados por el cliente). Ver `.env.example`.
 
-3. Instalar la API y sus dependencias (dentro de un venv de `apps/api`):
+3. Instalar la API y sus dependencias con `uv` (Python ≥ 3.11):
 
    ```bash
    cd apps/api
-   pip install -e ".[dev]"
-   alembic upgrade head          # migraciones → head (0005)
-   uvicorn isfitness.main:app --port 8000
+   uv sync
+   uv run alembic upgrade head
+   uv run uvicorn isfitness.main:app --port 8000
    ```
 
    La API queda en `http://localhost:8000` (base `/api/v1`; health en
    `GET /health`). Sin `GEMINI_API_KEY` el analizador usa un extractor
    determinista local (modo dev, sin red).
+
+   Para ejecutar el worker OCR (`apps/ocr-worker`) con `uv`:
+
+   ```bash
+   cd apps/ocr-worker
+   uv sync --extra onnx
+   PYTHONPATH=../api/src uv run python -m ocr_worker.worker
+   ```
 
 4. Frontends (en la raíz, con pnpm instalado):
 
@@ -85,13 +93,13 @@ IsFitNess/
 ## Tests
 
 ```bash
-cd apps/api && pytest -q          # 59 tests (casos de uso, sin red)
+PYTHONPATH=apps/api/src:apps/ocr-worker/src uv run --project apps/api pytest apps/api/tests apps/ocr-worker/tests -q
 ```
 
 ## Pruebas de carga
 
 ```bash
-cd apps/api/load && locust -H http://localhost:8000
+cd apps/api/load && uvx locust -H http://localhost:8000
 ```
 
 ## Endpoints destacados
