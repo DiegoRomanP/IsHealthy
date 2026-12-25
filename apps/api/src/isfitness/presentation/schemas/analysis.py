@@ -129,3 +129,5 @@ class AnalysisResponse(BaseModel):
     analysis: AnalysisSchema
     cached: bool
     candidates: list[VisualCandidateSchema] = Field(default_factory=list)
+    job_id: str | None = None
+    status: str | None = None
