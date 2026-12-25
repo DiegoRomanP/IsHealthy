@@ -31,3 +31,5 @@ class PostImageStorage(Protocol):
 
     async def get_post_image(self, image_id: str) -> StoredImage | None:
         """Bytes + Content-Type de la imagen, o None si no existe."""
+
+    async def exists_post_image(self, image_id: str) -> bool: ...

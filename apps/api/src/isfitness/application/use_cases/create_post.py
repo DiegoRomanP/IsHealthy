@@ -55,9 +55,9 @@ class CreatePost:
             product = await self._products.get(product_id)
             if product is None:
                 raise NotFoundError("Producto no encontrado")
-        if image_id is not None and await self._images.get_post_image(
+        if image_id is not None and not await self._images.exists_post_image(
             image_id
-        ) is None:
+        ):
             raise ImageNotFoundError("Imagen no encontrada")
         post = await self._posts.add(
             Post(
