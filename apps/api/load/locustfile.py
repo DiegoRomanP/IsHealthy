@@ -62,6 +62,12 @@ def _png_bytes(size: int = 64) -> bytes:
 
 
 TEST_IMAGE = _png_bytes()
+SAMPLE_BARCODES = (
+    "7501000000001",
+    "7501000000002",
+    "7501000000003",
+    "7790000000001",
+)
 
 
 @events.test_start.add_listener
@@ -177,6 +183,63 @@ class IsFitnessUser(HttpUser):
         ) as resp:
             if resp.status_code != 200:
                 resp.failure(f"search -> {resp.status_code}")
+
+    @task(15)
+    def browse_misleading_claims_feed(self) -> None:
+        with self.client.get(
+            "/api/v1/feed",
+            params={"post_type": "misleading_claim", "limit": 20},
+            headers=self.auth_headers,
+            catch_response=True,
+            name="/api/v1/feed?post_type=misleading_claim",
+        ) as resp:
+            if resp.status_code != 200:
+                resp.failure(f"feed misleading_claim -> {resp.status_code}")
+
+    @task(10)
+    def view_product_alternatives(self) -> None:
+        with self.client.get(
+            "/api/v1/products",
+            params={"limit": 20},
+            headers=self.auth_headers,
+            catch_response=True,
+            name="/api/v1/products?q",
+        ) as resp:
+            if resp.status_code != 200:
+                resp.failure(f"products list -> {resp.status_code}")
+                return
+            products = resp.json().get("products", [])
+        if not products:
+            return
+        product_id = random.choice(products).get("id")
+        if not product_id:
+            return
+        with self.client.get(
+            f"/api/v1/products/{product_id}/alternatives",
+            params={"limit": 10},
+            headers=self.auth_headers,
+            catch_response=True,
+            name="/api/v1/products/[id]/alternatives",
+        ) as resp:
+            if resp.status_code != 200:
+                resp.failure(f"alternatives -> {resp.status_code}")
+
+    @task(10)
+    def analyze_barcode_fast_path(self) -> None:
+        barcode = random.choice(SAMPLE_BARCODES)
+        with self.client.post(
+            "/api/v1/analysis",
+            headers=self.auth_headers,
+            files={"image": ("test.png", TEST_IMAGE, "image/png")},
+            data={"barcode": barcode},
+            catch_response=True,
+            name="/api/v1/analysis (barcode)",
+        ) as resp:
+            if resp.status_code == 429:
+                next(_analysis_429s)
+                resp.success()
+            elif resp.status_code not in (200, 202):
+                resp.failure(f"analysis barcode -> {resp.status_code}")
 
 
 @events.test_stop.add_listener
