@@ -10,14 +10,14 @@ from isfitness.domain.scoring.matching import IngredientMatch
 from isfitness.domain.scoring.normalization import normalize_text
 
 _CLAIM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("integral", re.compile(r"\b(?:integral|grano entero|whole grain)\b")),
+    ("integral", re.compile(r"\b(?:integral(?:es)?|grano entero|whole grain)\b")),
     (
         "sin_azucar",
         re.compile(
             r"\b(?:sin azucares anadidos|sin azucar anadida|sin azucar|0 azucar|zero sugar|sugar free)\b"
         ),
     ),
-    ("natural", re.compile(r"\b(?:100 natural|all natural|natural)\b")),
+    ("natural", re.compile(r"\b(?:100 natural(?:es)?|all natural|natural(?:es)?)\b")),
     (
         "sin_conservantes",
         re.compile(r"\b(?:sin conservantes|no preservatives|sin quimicos)\b"),
@@ -30,8 +30,8 @@ _CLAIM_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "alto_en_proteina",
         re.compile(r"\b(?:alto en proteinas?|high protein|protein)\b"),
     ),
-    ("artesanal", re.compile(r"\b(?:artesanal|artisan)\b")),
-    ("organico", re.compile(r"\b(?:organico|organica|organic)\b")),
+    ("artesanal", re.compile(r"\b(?:artesanal(?:es)?|artisan)\b")),
+    ("organico", re.compile(r"\b(?:organic[oa]s?|organic)\b")),
 )
 
 _CANONICAL_CLAIMS = frozenset(key for key, _ in _CLAIM_PATTERNS)
