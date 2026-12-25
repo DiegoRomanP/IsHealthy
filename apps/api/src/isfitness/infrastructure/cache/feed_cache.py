@@ -1,9 +1,3 @@
-"""RedisFeedCache: cache-aside del feed con degradación segura.
-
-Si Redis no está disponible en runtime, cada operación falla en silencio:
-`get` → None (sin cache), `version` → 0, `invalidate` → no-op. La API
-sigue funcionando contra PostgreSQL sin romperse.
-"""
 from __future__ import annotations
 
 import redis.asyncio as aioredis
@@ -11,6 +5,20 @@ import redis.asyncio as aioredis
 from isfitness.infrastructure.cache.redis_client import get_redis_client
 
 _VERSION_KEY = "feed:version"
+
+
+def build_feed_cache_key(
+    version: int,
+    viewer_id: str,
+    cursor: str | None,
+    limit: int,
+    post_type: str | None = None,
+) -> str:
+    return (
+        f"feed:v{version}:viewer={viewer_id}"
+        f":type={post_type or 'all'}"
+        f":cursor={cursor or ''}:limit={limit}"
+    )
 
 
 class RedisFeedCache:
@@ -40,8 +48,31 @@ class RedisFeedCache:
         except Exception:
             pass
 
+    async def get_page(
+        self,
+        version: int,
+        viewer_id: str,
+        cursor: str | None,
+        limit: int,
+        post_type: str | None = None,
+    ) -> bytes | None:
+        key = build_feed_cache_key(version, viewer_id, cursor, limit, post_type)
+        return await self.get(key)
+
+    async def set_page(
+        self,
+        version: int,
+        viewer_id: str,
+        cursor: str | None,
+        limit: int,
+        payload: bytes,
+        ttl_seconds: int,
+        post_type: str | None = None,
+    ) -> None:
+        key = build_feed_cache_key(version, viewer_id, cursor, limit, post_type)
+        await self.set(key, payload, ttl_seconds)
+
     async def invalidate(self) -> None:
-        """Bump de versión: las claves con la versión vieja dejan de leerse."""
         try:
             await self._client.incr(_VERSION_KEY)
         except Exception:
