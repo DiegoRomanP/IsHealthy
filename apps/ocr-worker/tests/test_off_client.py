@@ -65,13 +65,13 @@ async def test_off_client_parses_v2_payload_and_converts_per_100g_to_serving() -
 
 async def test_off_client_rounds_half_up_and_handles_missing_serving_quantity() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        if "111" in str(request.url):
+        if "11100000" in str(request.url):
             return httpx.Response(
                 200,
                 json={
                     "status": 1,
                     "product": {
-                        "code": "111",
+                        "code": "11100000",
                         "product_name": "Bar",
                         "serving_quantity": "35",
                         "nutriments": {"sugars_100g": "1.01"},
@@ -83,7 +83,7 @@ async def test_off_client_rounds_half_up_and_handles_missing_serving_quantity() 
             json={
                 "status": 1,
                 "product": {
-                    "code": "222",
+                    "code": "22200000",
                     "product_name": "No Serving",
                     "nutriments": {"energy-kcal_100g": 400},
                 },
@@ -91,13 +91,38 @@ async def test_off_client_rounds_half_up_and_handles_missing_serving_quantity() 
         )
 
     client = OpenFoodFactsHttpClient(transport=httpx.MockTransport(handler))
-    r1 = await client.fetch_by_barcode("111")
-    r2 = await client.fetch_by_barcode("222")
+    r1 = await client.fetch_by_barcode("11100000")
+    r2 = await client.fetch_by_barcode("22200000")
 
     assert r1 is not None
     assert r1.nutrition.sugars_g == Decimal("0.35")
     assert r2 is not None
     assert r2.nutrition.calories_kcal is None
+
+
+@pytest.mark.parametrize(
+    "invalid_code",
+    ["", "   ", "123", "1234567", "123456789012345", "abc12345", "../75010553"],
+)
+async def test_off_client_rejects_invalid_barcode_without_http_call(
+    invalid_code: str,
+) -> None:
+    calls = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(500)
+
+    breaker = CircuitBreaker(failure_threshold=1, recovery_timeout_seconds=30.0)
+    client = OpenFoodFactsHttpClient(
+        breaker=breaker,
+        transport=httpx.MockTransport(handler),
+    )
+
+    assert await client.fetch_by_barcode(invalid_code) is None
+    assert calls == 0
+    assert breaker.state == "closed"
 
 
 async def test_off_client_returns_none_on_404_and_status_zero() -> None:
