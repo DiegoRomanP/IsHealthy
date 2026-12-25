@@ -13,3 +13,5 @@ class Post:
     image_id: str | None
     product_id: str | None
     created_at: datetime
+    post_type: str = "discovery"
+    alternative_product_id: str | None = None
