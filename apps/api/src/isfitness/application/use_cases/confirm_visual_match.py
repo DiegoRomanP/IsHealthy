@@ -44,14 +44,24 @@ class ConfirmVisualMatch:
             raise NotFoundError("Trabajo de análisis no encontrado")
         if job.user_id != actor_id:
             raise ForbiddenError("No tienes permiso para confirmar este análisis")
+        if job.status != "needs_confirmation":
+            raise BusinessValidationError(
+                "Solo se pueden confirmar trabajos en estado needs_confirmation"
+            )
 
         now = self._clock.now()
         if action == "confirm":
-            if not product_id or not product_id.strip():
+            cleaned_product_id = product_id.strip() if product_id else ""
+            if not cleaned_product_id:
                 raise BusinessValidationError(
                     "product_id es requerido para confirmar el producto"
                 )
-            product = await self._products.get(product_id.strip())
+            allowed_ids = {candidate.product_id for candidate in job.candidate_products}
+            if cleaned_product_id not in allowed_ids:
+                raise BusinessValidationError(
+                    "product_id no pertenece a los candidatos de este análisis"
+                )
+            product = await self._products.get(cleaned_product_id)
             if product is None:
                 raise NotFoundError("Producto no encontrado")
             await self._products.bump_analysis_count(product.id)
@@ -84,12 +94,13 @@ class ConfirmVisualMatch:
             updated = await self._jobs.update_status(job.id, "queued", now)
             if updated is None:
                 raise NotFoundError("Trabajo de análisis no encontrado")
+            content_type = getattr(job, "content_type", None) or "image/webp"
             await self._job_queue.enqueue(
                 AnalysisJobPayload(
                     job_id=job.id,
                     user_id=actor_id,
                     image_id=job.image_id,
-                    content_type="image/webp",
+                    content_type=content_type,
                     barcode=job.barcode,
                     force_ocr=True,
                 )

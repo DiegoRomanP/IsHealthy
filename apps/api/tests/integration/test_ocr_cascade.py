@@ -27,6 +27,8 @@ from isfitness.presentation.errors import register_exception_handlers
 from isfitness.presentation.routers import analysis as analysis_router
 from fastapi import FastAPI
 import httpx
+import pytest
+from isfitness.application.errors import BusinessValidationError
 from ocr_worker.phash import compute_phash
 from ocr_worker.pipeline import FreeOcrPipeline
 from ocr_worker.siglip2_embedder import SigLip2OnnxEmbedder
@@ -625,4 +627,79 @@ async def test_stage0_phash_uses_strict_hamming_distance_4() -> None:
     )
     await use_case.execute(image=b"strict-phash-img", content_type="image/jpeg")
     assert visual_index.distances == [4]
+
+
+async def test_confirm_visual_match_enforces_state_and_candidate_allowlist() -> None:
+    products = FakeProductRepository()
+    visual_index = FakeVisualIndexRepository()
+    jobs = FakeAnalysisJobRepository()
+    queue = FakeAnalysisJobQueue()
+    clock = FakeClock()
+    embedder = _MappingEmbedder(
+        {
+            b"orig": (1.0, 0.0, 0.0),
+            b"ambig": (0.82, 0.572, 0.0),
+        }
+    )
+    use_case = AnalyzeProductPhoto(
+        extractor=_CountingExtractor(_sample_rice_data()),
+        ingredients=FakeIngredientRepository(_load_catalog()),
+        products=products,
+        storage=FakeImageStorage(),
+        analysis_cache=FakeAnalysisCache(),
+        clock=clock,
+        visual_embedder=embedder,
+        visual_index=visual_index,
+        jobs=jobs,
+    )
+    first = await use_case.execute(image=b"orig", content_type="image/jpeg")
+    non_candidate_data = replace(
+        _sample_rice_data(),
+        name="Otro Producto Distinto",
+        barcode="7790000000099",
+    )
+    other_product = await AnalyzeProductPhoto(
+        extractor=_CountingExtractor(non_candidate_data),
+        ingredients=FakeIngredientRepository(_load_catalog()),
+        products=products,
+        storage=FakeImageStorage(),
+        analysis_cache=FakeAnalysisCache(),
+        clock=clock,
+    ).execute(image=b"other-image", content_type="image/jpeg")
+
+    ambig_dto = await use_case.execute(
+        image=b"ambig", content_type="image/jpeg", actor_id="user-1"
+    )
+    assert ambig_dto.job_id is not None
+
+    confirm_uc = ConfirmVisualMatch(jobs, products, queue, clock)
+    with pytest.raises(BusinessValidationError):
+        await confirm_uc.execute(
+            "user-1",
+            ambig_dto.job_id,
+            action="confirm",
+            product_id=other_product.product.id,
+        )
+
+    await confirm_uc.execute(
+        "user-1",
+        ambig_dto.job_id,
+        action="confirm",
+        product_id=first.product.id,
+    )
+
+    with pytest.raises(BusinessValidationError):
+        await confirm_uc.execute(
+            "user-1",
+            ambig_dto.job_id,
+            action="confirm",
+            product_id=first.product.id,
+        )
+
+    with pytest.raises(BusinessValidationError):
+        await confirm_uc.execute(
+            "user-1",
+            ambig_dto.job_id,
+            action="force_ocr",
+        )
 

@@ -30,6 +30,8 @@ def _escape_label(value: str) -> str:
 
 def normalize_metric_path(path: str) -> str:
     clean = path.split("?", 1)[0]
+    if clean == "unmatched":
+        return "unmatched"
     if not clean or clean == "/":
         return "/"
     segments = clean.split("/")
@@ -209,7 +211,12 @@ class MetricsMiddleware:
             await self.app(scope, receive, send_wrapper)
         finally:
             duration = time.perf_counter() - start
-            self._registry.record_http_request(method, path, status_code, duration)
+            route = scope.get("route")
+            route_path = getattr(route, "path", None)
+            label_path = (
+                route_path if isinstance(route_path, str) and route_path else "unmatched"
+            )
+            self._registry.record_http_request(method, label_path, status_code, duration)
 
 
 metrics_registry = MetricsRegistry()

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import httpx
 import pytest
+from types import SimpleNamespace
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from isfitness.application.use_cases.analyze_product_photo import AnalyzeProductPhoto
@@ -94,6 +95,7 @@ async def test_middleware_skips_metrics_and_records_500_on_error() -> None:
 
     async def failing_app(scope, receive, send):
         if scope.get("path") == "/boom":
+            scope["route"] = SimpleNamespace(path="/boom/{id}")
             raise RuntimeError("unhandled")
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send({"type": "http.response.body", "body": b"ok"})
@@ -108,12 +110,15 @@ async def test_middleware_skips_metrics_and_records_500_on_error() -> None:
 
     await middleware({"type": "lifespan"}, receive, send)
     await middleware({"type": "http", "method": "GET", "path": "/metrics"}, receive, send)
+    await middleware({"type": "http", "method": "GET", "path": "/probe/random-1"}, receive, send)
+    await middleware({"type": "http", "method": "GET", "path": "/probe/random-2"}, receive, send)
     with pytest.raises(RuntimeError):
         await middleware({"type": "http", "method": "GET", "path": "/boom"}, receive, send)
 
     rendered = registry.render_prometheus()
     assert "/metrics" not in rendered
-    assert 'isfitness_http_requests_total{method="GET",path="/boom",status="500"} 1' in rendered
+    assert 'isfitness_http_requests_total{method="GET",path="unmatched",status="200"} 2' in rendered
+    assert 'isfitness_http_requests_total{method="GET",path="/boom/{id}",status="500"} 1' in rendered
 
 
 async def test_metrics_endpoint_returns_prometheus_text() -> None:
@@ -123,6 +128,8 @@ async def test_metrics_endpoint_returns_prometheus_text() -> None:
         assert health_resp.status_code == 200
         missing_resp = await client.get("/api/v1/unknown/550e8400-e29b-41d4-a716-446655440000")
         assert missing_resp.status_code == 404
+        probe_resp = await client.get("/arbitrary/scanner/probe")
+        assert probe_resp.status_code == 404
         metrics_resp = await client.get("/metrics")
 
     assert metrics_resp.status_code == 200
@@ -130,7 +137,9 @@ async def test_metrics_endpoint_returns_prometheus_text() -> None:
     body = metrics_resp.text
     assert "# HELP isfitness_http_requests_total" in body
     assert 'isfitness_http_requests_total{method="GET",path="/health",status="200"} 1' in body
-    assert 'isfitness_http_requests_total{method="GET",path="/api/v1/unknown/{id}",status="404"} 1' in body
+    assert 'isfitness_http_requests_total{method="GET",path="unmatched",status="404"} 2' in body
+    assert "/arbitrary" not in body
+    assert "/api/v1/unknown" not in body
     assert 'path="/metrics"' not in body
 
 
