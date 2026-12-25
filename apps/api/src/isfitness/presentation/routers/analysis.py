@@ -3,22 +3,28 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from isfitness.application.dtos import AnalysisDTO
 from isfitness.application.use_cases.analyze_product_photo import AnalyzeProductPhoto
+from isfitness.application.use_cases.confirm_visual_match import ConfirmVisualMatch
 from isfitness.application.use_cases.get_analysis_job import GetAnalysisJob
 from isfitness.domain.ports.job_queue import AnalysisJobQueue
 from isfitness.presentation.dependencies import (
     get_analysis_job_queue,
     get_analyze_product_photo,
+    get_confirm_visual_match,
     get_get_analysis_job,
     get_token_user_id,
 )
 from isfitness.presentation.image_upload import read_validated_image
 from isfitness.presentation.mappers import analysis_job_to_schema, analysis_to_schema
-from isfitness.presentation.schemas.analysis import AnalysisJobSchema
+from isfitness.presentation.schemas.analysis import (
+    AnalysisJobSchema,
+    ConfirmVisualMatchRequest,
+    ConfirmVisualMatchResponse,
+)
 
 router = APIRouter(prefix="/analysis", tags=["analysis"])
 
@@ -28,19 +34,44 @@ _TERMINAL_JOB_STATUSES = frozenset({"completed", "failed", "needs_confirmation"}
 @router.post("")
 async def analyze_photo(
     image: UploadFile = File(...),
-    _user_id: str = Depends(get_token_user_id),
+    barcode: str | None = Form(None),
+    force_ocr: bool = Form(False),
+    user_id: str = Depends(get_token_user_id),
     analyze: AnalyzeProductPhoto = Depends(get_analyze_product_photo),
 ) -> JSONResponse:
     data, content_type = await read_validated_image(image)
     dto: AnalysisDTO = await analyze.execute(
-        image=data, content_type=content_type
+        image=data,
+        content_type=content_type,
+        barcode=barcode,
+        force_ocr=force_ocr,
+        actor_id=user_id,
     )
     schema = analysis_to_schema(dto)
-    status_code = 200 if dto.cached else 202
+    status_code = 200 if (dto.cached or dto.requires_confirmation) else 202
     return JSONResponse(
         status_code=status_code,
         content=schema.model_dump(mode="json"),
         media_type="application/json; charset=utf-8",
+    )
+
+
+@router.post("/jobs/{job_id}/confirm", response_model=ConfirmVisualMatchResponse)
+async def confirm_visual_match(
+    job_id: str,
+    payload: ConfirmVisualMatchRequest,
+    user_id: str = Depends(get_token_user_id),
+    use_case: ConfirmVisualMatch = Depends(get_confirm_visual_match),
+) -> ConfirmVisualMatchResponse:
+    analysis_dto, job_dto = await use_case.execute(
+        actor_id=user_id,
+        job_id=job_id,
+        action=payload.action,
+        product_id=payload.product_id,
+    )
+    return ConfirmVisualMatchResponse(
+        job=analysis_job_to_schema(job_dto),
+        analysis=analysis_to_schema(analysis_dto) if analysis_dto is not None else None,
     )
 
 
