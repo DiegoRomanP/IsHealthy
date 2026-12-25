@@ -5,13 +5,16 @@ import { useAuth } from '../../src/hooks/useAuth';
 import { api } from '../../src/services/api';
 
 const registerFormSchema = z.object({
-  email: z.string().min(1, 'Ingresa tu email').email('Email inválido'),
+  email: z.string().min(1, 'Ingresa tu email').email('Email inválido').max(254, 'Email demasiado largo'),
   username: z
     .string()
     .min(3, 'El username debe tener al menos 3 caracteres')
     .max(20, 'El username no puede superar 20 caracteres')
-    .regex(/^[a-zA-Z0-9_]+$/, 'Solo letras, números y guion bajo'),
-  password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres'),
+    .regex(/^[a-z0-9_]{3,20}$/, 'Solo minúsculas, números y guion bajo'),
+  password: z
+    .string()
+    .min(8, 'La contraseña debe tener al menos 8 caracteres')
+    .max(128, 'La contraseña no puede superar 128 caracteres'),
 });
 
 export default function RegisterPage(): JSX.Element {

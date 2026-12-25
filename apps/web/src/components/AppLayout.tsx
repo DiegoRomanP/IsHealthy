@@ -1,10 +1,10 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Button } from './ui';
 
 /**
  * Layout de la app (tras autenticar): header sticky con navegación
- * Feed / Analizar / Publicar, chip de usuario y cierre de sesión.
+ * Feed / Analizar / Publicar / Productos, chip de perfil y cierre de sesión.
  */
 export function AppLayout(): JSX.Element {
   const { user, logout } = useAuth();
@@ -35,9 +35,17 @@ export function AppLayout(): JSX.Element {
               <span aria-hidden="true">✍️</span>
               <span className="app-nav__label">Publicar</span>
             </NavLink>
+            <NavLink to="/products" className="app-nav__link">
+              <span aria-hidden="true">🔎</span>
+              <span className="app-nav__label">Productos</span>
+            </NavLink>
           </nav>
           <div className="app-user">
-            {user !== null ? <span className="app-username">@{user.username}</span> : null}
+            {user !== null ? (
+              <Link to="/profile" className="app-username" aria-label="Ver perfil">
+                @{user.username}
+              </Link>
+            ) : null}
             <Button variant="ghost" size="sm" onClick={handleLogout}>
               Salir
             </Button>

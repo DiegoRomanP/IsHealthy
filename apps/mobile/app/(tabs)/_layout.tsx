@@ -3,7 +3,7 @@ import { StyleSheet, Text } from 'react-native';
 import { RequireAuth } from '../../src/components/guards';
 import { colors } from '../../src/styles/theme';
 
-/** Tabs autenticados: Feed / Analizar / Perfil (guard RequireAuth). */
+/** Tabs autenticados: Feed / Analizar / Productos / Perfil (guard RequireAuth). */
 export default function TabsLayout(): JSX.Element {
   return (
     <RequireAuth>
@@ -17,6 +17,7 @@ export default function TabsLayout(): JSX.Element {
       >
         <Tabs.Screen name="index" options={{ title: 'Feed', tabBarIcon: TabIcon('🥗') }} />
         <Tabs.Screen name="analyze" options={{ title: 'Analizar', tabBarIcon: TabIcon('📷') }} />
+        <Tabs.Screen name="products" options={{ title: 'Productos', tabBarIcon: TabIcon('🔎') }} />
         <Tabs.Screen name="profile" options={{ title: 'Perfil', tabBarIcon: TabIcon('👤') }} />
       </Tabs>
     </RequireAuth>

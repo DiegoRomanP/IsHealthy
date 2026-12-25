@@ -63,7 +63,9 @@ async def test_feed_cache_key_is_per_viewer(get_feed, users, posts, likes, clock
 
     from isfitness.application.use_cases.like_post import LikePost
 
-    await LikePost(posts, likes, clock).execute(user_id=viewer_b.id, post_id=post.id)
+    await LikePost(posts, likes, feed_cache, clock).execute(
+        user_id=viewer_b.id, post_id=post.id
+    )
 
     page_a = await get_feed.execute(viewer_id=viewer_a.id, cursor=None, limit=10)
     page_b = await get_feed.execute(viewer_id=viewer_b.id, cursor=None, limit=10)

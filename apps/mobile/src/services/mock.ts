@@ -826,7 +826,7 @@ export const mockBackend: ApiBackend = {
     const id = cuid('image');
     imageIds.add(id);
     imageUris.set(id, image.uri);
-    return imageUploadResponseSchema.parse({ image_id: id });
+    return imageUploadResponseSchema.parse({ image_id: id, url: `/api/v1/images/${id}` });
   },
 
   async getProduct(id: string) {
@@ -842,7 +842,7 @@ export const mockBackend: ApiBackend = {
     await requireMe();
     const q = (params.q ?? '').trim().toLowerCase();
     const filtered = q
-      ? products.filter((item) => `${item.name} ${item.brand}`.toLowerCase().includes(q))
+      ? products.filter((item) => `${item.name} ${item.brand ?? ''}`.toLowerCase().includes(q))
       : products;
     const { page, next_cursor } = paginate(filtered, params);
     return productsResponseSchema.parse({ products: page.map(productRef), next_cursor });

@@ -78,21 +78,25 @@ async def test_get_missing_post_404(get_post):
         await get_post.execute(viewer_id="x", post_id="no_existe")
 
 
-async def test_like_is_idempotent(like_post, unlike_post, users, posts):
+async def test_like_is_idempotent(like_post, unlike_post, users, posts, feed_cache):
     ana = await users.add(make_user())
     post = await posts.add(make_post(user_id=ana.id))
 
     first = await like_post.execute(user_id=ana.id, post_id=post.id)
     assert first.likes_count == 1 and first.liked_by_me is True
+    assert feed_cache.invalidations == 1
 
     # Like repetido → igual resultado (201 en HTTP), sin duplicar el like.
     second = await like_post.execute(user_id=ana.id, post_id=post.id)
     assert second.likes_count == 1
+    assert feed_cache.invalidations == 2
 
     # Unlike idempotente: existía → 204; no existía → igual 204.
     await unlike_post.execute(user_id=ana.id, post_id=post.id)
+    assert feed_cache.invalidations == 3
     again = await unlike_post.execute(user_id=ana.id, post_id=post.id)
     assert again.likes_count == 0
+    assert feed_cache.invalidations == 4
 
 
 async def test_like_missing_post_404(like_post):
@@ -100,7 +104,9 @@ async def test_like_missing_post_404(like_post):
         await like_post.execute(user_id="x", post_id="no_existe")
 
 
-async def test_comment_flow(create_comment, list_comments, users, posts, clock):
+async def test_comment_flow(
+    create_comment, list_comments, users, posts, feed_cache, clock
+):
     ana = await users.add(make_user())
     post = await posts.add(make_post(user_id=ana.id))
 
@@ -109,6 +115,7 @@ async def test_comment_flow(create_comment, list_comments, users, posts, clock):
     )
     assert dto.user.username == "ana_fit"
     assert dto.post_id == post.id
+    assert feed_cache.invalidations == 1
 
     page = await list_comments.execute(post_id=post.id, cursor=None, limit=20)
     assert len(page.comments) == 1

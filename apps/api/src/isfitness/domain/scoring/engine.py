@@ -204,9 +204,19 @@ def classify(score: int) -> str:
     return "no_saludable"
 
 
-def score(extracted: ExtractedProductData, ingredients: Sequence[Ingredient]) -> HealthScore:
-    """Puntúa datos extraídos contra la tabla de ingredientes. Pura."""
-    matches = match_ingredients(extracted.ingredients, ingredients)
+def score(
+    extracted: ExtractedProductData,
+    ingredients: Sequence[Ingredient],
+    *,
+    matches: Sequence[IngredientMatch] | None = None,
+) -> HealthScore:
+    """Puntúa datos extraídos contra la tabla de ingredientes. Pura.
+
+    `matches` permite reutilizar un matching ya calculado por el caso de uso
+    (evita re-matchear dos veces los mismos ingredientes).
+    """
+    if matches is None:
+        matches = match_ingredients(extracted.ingredients, ingredients)
     nutrition = extracted.nutrition
     added_g = _effective_added_sugars(nutrition)
 

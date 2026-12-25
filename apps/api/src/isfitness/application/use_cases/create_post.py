@@ -15,7 +15,7 @@ from isfitness.application.errors import (
 )
 from isfitness.application.mappers import build_post_dto
 from isfitness.domain.entities.post import Post
-from isfitness.domain.entities.user import User
+from isfitness.domain.entities.user import UserRef
 from isfitness.domain.ids import new_id
 from isfitness.domain.ports.cache import FeedCache
 from isfitness.domain.ports.clock import Clock
@@ -40,7 +40,7 @@ class CreatePost:
 
     async def execute(
         self,
-        actor: User,
+        actor: UserRef,
         *,
         content: str | None,
         image_id: str | None,

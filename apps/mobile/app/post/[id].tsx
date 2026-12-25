@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RequireAuth } from '../../src/components/guards';
@@ -7,7 +7,8 @@ import { Avatar } from '../../src/components/ui/Avatar';
 import { Button } from '../../src/components/ui/Button';
 import { EmptyState, PageSpinner } from '../../src/components/ui/EmptyState';
 import { PostCard } from '../../src/features/feed/PostCard';
-import { useLikeToggle } from '../../src/features/feed/hooks';
+import { useDeletePost, useLikeToggle } from '../../src/features/feed/hooks';
+import { useAuth } from '../../src/hooks/useAuth';
 import { useComments, useCreateComment, usePost } from '../../src/features/post-detail/hooks';
 import { timeAgo } from '../../src/lib/format';
 import { ApiError, errorMessage } from '../../src/services/backend';
@@ -33,6 +34,8 @@ function PostDetailBody({ postId }: { postId: string }): JSX.Element {
   const comments = useComments(postId);
   const createComment = useCreateComment(postId);
   const likeToggle = useLikeToggle();
+  const deletePost = useDeletePost();
+  const { user } = useAuth();
   const [draft, setDraft] = useState('');
   const [commentError, setCommentError] = useState<string | null>(null);
 
@@ -86,6 +89,20 @@ function PostDetailBody({ postId }: { postId: string }): JSX.Element {
                 post={post.data.post}
                 onToggleLike={(target) => void likeToggle.mutate(target)}
                 likePending={likeToggle.isPending && likeToggle.variables?.id === post.data.post.id}
+                onDelete={
+                  user !== null && user.id === post.data.post.user.id
+                    ? () =>
+                        deletePost.mutate(postId, {
+                          onSuccess: () => router.replace('/(tabs)'),
+                          onError: (error) =>
+                            Alert.alert(
+                              'No se pudo eliminar',
+                              error instanceof ApiError ? errorMessage(error) : 'Inténtalo de nuevo',
+                            ),
+                        })
+                    : undefined
+                }
+                deletePending={deletePost.isPending && deletePost.variables === postId}
               />
             </View>
             <Text style={styles.commentsTitle}>Comentarios</Text>
@@ -109,7 +126,15 @@ function PostDetailBody({ postId }: { postId: string }): JSX.Element {
         }}
         onEndReachedThreshold={0.4}
         ListEmptyComponent={
-          comments.isPending ? null : (
+          comments.isPending ? null : comments.isError ? (
+            <EmptyState
+              emoji="⚠️"
+              title="No pudimos cargar los comentarios"
+              description={comments.error instanceof ApiError ? errorMessage(comments.error) : 'Error de conexión'}
+              actionLabel="Reintentar"
+              onAction={() => void comments.refetch()}
+            />
+          ) : (
             <EmptyState emoji="💬" title="Sin comentarios" description="Sé el primero en comentar." />
           )
         }

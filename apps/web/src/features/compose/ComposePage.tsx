@@ -28,6 +28,7 @@ export default function ComposePage(): JSX.Element {
   );
   const [content, setContent] = useState('');
   const [image, setImage] = useState<Blob | null>(null);
+  const [uploadedImageId, setUploadedImageId] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -51,26 +52,47 @@ export default function ComposePage(): JSX.Element {
     },
   });
 
+  function applyImage(nextImage: Blob | null): void {
+    // Cambiar/quitar la imagen invalida el image_id ya subido.
+    setUploadedImageId(null);
+    setImage(nextImage);
+  }
+
   function handleFile(event: ChangeEvent<HTMLInputElement>): void {
     const file = event.target.files?.[0];
     event.target.value = ''; // permite re-seleccionar el mismo archivo
     if (file === undefined) return;
     compressToWebP(file)
-      .then(setImage)
-      .catch(() => setImage(file)); // sin soporte WebP: usa el original
+      .then(applyImage)
+      .catch(() => applyImage(file)); // sin soporte WebP: usa el original
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setFormError(null);
+    createPost.reset();
     setSubmitting(true);
     try {
-      let imageId: string | undefined;
-      if (image !== null) {
+      const trimmed = content.trim();
+      // Valida el request ANTES de subir la imagen. El placeholder 'pending'
+      // permite que un post solo-imagen pase la regla “al menos uno de tres”.
+      const precheck = createPostRequestSchema.safeParse({
+        content: trimmed === '' ? undefined : trimmed,
+        image_id: uploadedImageId ?? (image !== null ? 'pending' : undefined),
+        product_id: selectedProduct?.id,
+      });
+      if (!precheck.success) {
+        setFormError(firstIssueMessage(precheck.error));
+        return;
+      }
+
+      let imageId = uploadedImageId;
+      if (image !== null && imageId === null) {
         const upload = await api.uploadImage(image);
         imageId = upload.image_id;
+        setUploadedImageId(imageId); // reintentos reutilizan este image_id
       }
-      const trimmed = content.trim();
+
       const parsed = createPostRequestSchema.safeParse({
         content: trimmed === '' ? undefined : trimmed,
         image_id: imageId,
@@ -80,13 +102,17 @@ export default function ComposePage(): JSX.Element {
         setFormError(firstIssueMessage(parsed.error));
         return;
       }
-      createPost.mutate(parsed.data);
+
+      await createPost.mutateAsync(parsed.data);
     } catch (error) {
       setFormError(errorMessage(error));
     } finally {
       setSubmitting(false);
     }
   }
+
+  const shownError =
+    formError ?? (createPost.isError ? errorMessage(createPost.error) : null);
 
   const canPublish = content.trim() !== '' || image !== null || selectedProduct !== null;
 
@@ -113,7 +139,8 @@ export default function ComposePage(): JSX.Element {
                 size="sm"
               />
               <span className="product-chip__name">
-                {selectedProduct.name} · {selectedProduct.brand}
+                {selectedProduct.name}
+                {selectedProduct.brand !== null ? ` · ${selectedProduct.brand}` : ''}
               </span>
               <button
                 type="button"
@@ -142,16 +169,16 @@ export default function ComposePage(): JSX.Element {
                 <button
                   type="button"
                   className="btn btn--ghost btn--sm"
-                  onClick={() => setImage(null)}
+                  onClick={() => applyImage(null)}
                 >
                   Quitar
                 </button>
               </div>
             ) : null}
           </div>
-          {formError !== null ? (
+          {shownError !== null ? (
             <p className="form-error" role="alert">
-              {formError}
+              {shownError}
             </p>
           ) : null}
           <Button type="submit" loading={submitting || createPost.isPending} disabled={!canPublish}>

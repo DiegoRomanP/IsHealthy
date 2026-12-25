@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../services/api';
-import { ApiError } from '../services/backend';
+import { ApiError, errorMessage } from '../services/backend';
 import { clearToken, getToken, setToken } from '../services/token';
 import type { AuthResponse, User } from '../services/schemas';
 
@@ -20,11 +20,15 @@ import type { AuthResponse, User } from '../services/schemas';
  * - login/register escriben el token y precargan la caché de 'me'.
  */
 
-export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
+export type AuthStatus = 'loading' | 'authenticated' | 'anonymous' | 'error';
 
 interface AuthContextValue {
   status: AuthStatus;
   user: User | null;
+  /** Mensaje del error no-401 de /auth/me (red/5xx); null si no aplica. */
+  error: string | null;
+  /** Reintenta GET /auth/me tras un error no-401. */
+  retry: () => void;
   /** Aplica la respuesta de login/register (token + user) a la sesión. */
   applyAuth: (response: AuthResponse) => void;
   /** Cierra la sesión (token + caché de queries). El llamador navega. */
@@ -68,12 +72,36 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
     setTokenState(null);
   }, [queryClient]);
 
+  const retry = useCallback(() => {
+    void meQuery.refetch();
+  }, [meQuery]);
+
   const value = useMemo<AuthContextValue>(() => {
+    const unauthorized =
+      meQuery.isError && meQuery.error instanceof ApiError && meQuery.error.status === 401;
     const user = token !== null && meQuery.isSuccess ? meQuery.data.user : null;
     const status: AuthStatus =
-      token === null ? 'anonymous' : user !== null ? 'authenticated' : 'loading';
-    return { status, user, applyAuth, logout };
-  }, [token, meQuery.isSuccess, meQuery.data, applyAuth, logout]);
+      token === null
+        ? 'anonymous'
+        : user !== null
+          ? 'authenticated'
+          : unauthorized
+            ? 'anonymous'
+            : meQuery.isError
+              ? 'error'
+              : 'loading';
+    const error = status === 'error' ? errorMessage(meQuery.error) : null;
+    return { status, user, error, retry, applyAuth, logout };
+  }, [
+    token,
+    meQuery.isSuccess,
+    meQuery.data,
+    meQuery.isError,
+    meQuery.error,
+    retry,
+    applyAuth,
+    logout,
+  ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -6,6 +6,7 @@ explícito y temperature 0 para minimizar varianza de extracción.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 from decimal import Decimal, InvalidOperation
@@ -82,12 +83,36 @@ def _parse_response(payload: dict) -> ExtractedProductData:
     )
 
 
+_RETRYABLE_STATUS_CODES = frozenset({429, 503})
+_MAX_RETRIES = 2
+
+
 class GeminiVisionClient:
     """Adaptador ProductExtractor contra la API de Gemini."""
 
-    def __init__(self, api_key: str, model: str = "gemini-2.5-flash") -> None:
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "gemini-2.5-flash",
+        *,
+        timeout_seconds: float = 30.0,
+        retry_backoff_seconds: float = 0.5,
+    ) -> None:
         self._api_key = api_key
         self._model = model
+        self._timeout_seconds = timeout_seconds
+        self._retry_backoff_seconds = retry_backoff_seconds
+        self._http: httpx.AsyncClient | None = None
+
+    def _http_client(self) -> httpx.AsyncClient:
+        if self._http is None:
+            self._http = httpx.AsyncClient(timeout=self._timeout_seconds)
+        return self._http
+
+    async def aclose(self) -> None:
+        if self._http is not None:
+            await self._http.aclose()
+            self._http = None
 
     async def extract(self, image: bytes, content_type: str) -> ExtractedProductData:
         encoded = base64.b64encode(image).decode("ascii")
@@ -107,17 +132,25 @@ class GeminiVisionClient:
             },
         }
         url = _API_URL.format(model=self._model)
-        try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
+        client = self._http_client()
+        response: httpx.Response | None = None
+        for attempt in range(_MAX_RETRIES + 1):
+            try:
                 response = await client.post(
                     url, json=payload, headers={"x-goog-api-key": self._api_key}
                 )
-        except httpx.HTTPError as exc:
-            raise ExtractionFailedError(
-                "No se pudo contactar al servicio de análisis de imagen."
-            ) from exc
-        if response.status_code != 200:
-            raise ExtractionFailedError(
-                "No se pudo analizar la imagen con el servicio de visión."
-            )
-        return _parse_response(response.json())
+            except httpx.HTTPError as exc:
+                raise ExtractionFailedError(
+                    "No se pudo contactar al servicio de análisis de imagen."
+                ) from exc
+            if response.status_code == 200:
+                return _parse_response(response.json())
+            if (
+                response.status_code not in _RETRYABLE_STATUS_CODES
+                or attempt == _MAX_RETRIES
+            ):
+                break
+            await asyncio.sleep(self._retry_backoff_seconds * (2**attempt))
+        raise ExtractionFailedError(
+            "No se pudo analizar la imagen con el servicio de visión."
+        )

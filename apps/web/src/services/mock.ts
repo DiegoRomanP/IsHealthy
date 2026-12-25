@@ -20,7 +20,9 @@ import {
 } from './schemas';
 import type {
   Analysis,
+  Classification,
   Comment,
+  Nutrition,
   Post,
   ProductDetail,
   ProductRef,
@@ -103,7 +105,14 @@ function ref(user: User): { id: string; username: string } {
 
 // ---------- productos ----------
 
-const products: ProductDetail[] = [
+type SeedProduct = Omit<ProductDetail, 'brand' | 'score' | 'classification' | 'nutrition'> & {
+  brand: string;
+  score: number;
+  classification: Classification;
+  nutrition: Nutrition;
+};
+
+const products: SeedProduct[] = [
   {
     id: stableId('barrita'),
     name: 'Barrita de cereal Crunchy',
@@ -826,7 +835,7 @@ export const mockBackend: ApiBackend = {
     const id = cuid('image');
     imageIds.add(id);
     imageUrls.set(id, URL.createObjectURL(image));
-    return imageUploadResponseSchema.parse({ image_id: id });
+    return imageUploadResponseSchema.parse({ image_id: id, url: `/api/v1/images/${id}` });
   },
 
   async getProduct(id: string) {

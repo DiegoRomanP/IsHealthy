@@ -8,13 +8,19 @@ from __future__ import annotations
 
 import redis.asyncio as aioredis
 
+from isfitness.infrastructure.cache.redis_client import get_redis_client
+
 _VERSION_KEY = "feed:version"
 
 
 class RedisFeedCache:
-    def __init__(self, redis_url: str) -> None:
-        # Lazy: from_url no conecta hasta la primera operación.
-        self._client = aioredis.from_url(redis_url, decode_responses=False)
+    def __init__(
+        self,
+        redis_url: str,
+        *,
+        client: aioredis.Redis | None = None,
+    ) -> None:
+        self._client = client or get_redis_client(redis_url)
 
     async def version(self) -> int:
         try:

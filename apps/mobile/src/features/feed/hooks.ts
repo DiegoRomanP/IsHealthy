@@ -5,7 +5,7 @@ import {
   type InfiniteData,
 } from '@tanstack/react-query';
 import { api } from '../../services/api';
-import type { FeedResponse, Post } from '../../services/schemas';
+import type { FeedResponse, Post, PostResponse } from '../../services/schemas';
 
 /** Feed con paginación keyset por cursor — espejo del useFeed del web. */
 
@@ -51,8 +51,10 @@ export function useLikeToggle() {
     },
     onMutate: async (post) => {
       await queryClient.cancelQueries({ queryKey: ['feed'] });
+      await queryClient.cancelQueries({ queryKey: ['post', post.id] });
       const prevFeed = queryClient.getQueryData<InfiniteData<FeedResponse, string | null>>(['feed']);
-      const prevPost = queryClient.getQueryData<Post>(['post', post.id]);
+      // usePost guarda PostResponse ({ post }) bajo ['post', postId], no un Post plano.
+      const prevPost = queryClient.getQueryData<PostResponse>(['post', post.id]);
       const next = (target: Post): Post => ({
         ...target,
         liked_by_me: !target.liked_by_me,
@@ -62,16 +64,53 @@ export function useLikeToggle() {
         ['feed'],
         updatePostEverywhere(prevFeed, post.id, next),
       );
-      if (prevPost) queryClient.setQueryData<Post>(['post', post.id], next(prevPost));
-      return { prevFeed, prevPost };
+      if (prevPost) {
+        queryClient.setQueryData<PostResponse>(['post', post.id], { post: next(prevPost.post) });
+      }
+      return { prevFeed, prevPost, postId: post.id };
     },
     onError: (_error, _post, context) => {
       if (context?.prevFeed !== undefined) queryClient.setQueryData(['feed'], context.prevFeed);
-      if (context?.prevPost !== undefined) queryClient.setQueryData(['post', context.prevPost.id], context.prevPost);
+      if (context?.prevPost !== undefined) {
+        queryClient.setQueryData(['post', context.postId], context.prevPost);
+      }
     },
     onSettled: async (_data, _error, post) => {
       await queryClient.invalidateQueries({ queryKey: ['feed'] });
       await queryClient.invalidateQueries({ queryKey: ['post', post.id] });
+    },
+  });
+}
+
+/** Borra el post propio con update optimista del feed y rollback si falla. */
+export function useDeletePost() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (postId: string) => api.deletePost(postId),
+    onMutate: async (postId) => {
+      await queryClient.cancelQueries({ queryKey: ['feed'] });
+      const prevFeed = queryClient.getQueryData<InfiniteData<FeedResponse, string | null>>(['feed']);
+      if (prevFeed !== undefined) {
+        queryClient.setQueryData<InfiniteData<FeedResponse, string | null>>(['feed'], {
+          ...prevFeed,
+          pages: prevFeed.pages.map((page) => ({
+            ...page,
+            posts: page.posts.filter((post) => post.id !== postId),
+          })),
+        });
+      }
+      return { prevFeed };
+    },
+    onError: (_error, _postId, context) => {
+      if (context?.prevFeed !== undefined) queryClient.setQueryData(['feed'], context.prevFeed);
+    },
+    onSuccess: (_data, postId) => {
+      queryClient.removeQueries({ queryKey: ['post', postId] });
+      queryClient.removeQueries({ queryKey: ['comments', postId] });
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['feed'] });
     },
   });
 }

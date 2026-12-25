@@ -53,13 +53,20 @@ function ComposeForm(): JSX.Element {
     });
     const asset = result.assets?.[0];
     if (!result.canceled && asset) {
-      setImage({
+      const selected: ImageInput = {
         uri: asset.uri,
         mimeType: asset.mimeType ?? 'image/jpeg',
         fileName: asset.fileName ?? undefined,
         width: asset.width,
         height: asset.height,
-      });
+      };
+      // Comprime al seleccionar (como el web) para que los reintentos
+      // reutilicen exactamente la misma imagen ya preparada y su image_id.
+      try {
+        setImage(await compressToWebP(selected));
+      } catch {
+        setImage(selected); // compresión no disponible → original
+      }
     }
   };
 
@@ -70,17 +77,8 @@ function ComposeForm(): JSX.Element {
       return;
     }
     setFormError(null);
-    // Comprime antes de subir (fotos de cámara >8 MB / HEIC rebotan en el backend).
-    let imageToSend: ImageInput | null = image;
-    if (image !== null) {
-      try {
-        imageToSend = await compressToWebP(image);
-      } catch {
-        imageToSend = image; // compresión no disponible → original
-      }
-    }
     createPost.mutate(
-      { content: trimmed, productId: product !== null ? product.id : null, image: imageToSend },
+      { content: trimmed, productId: product !== null ? product.id : null, image },
       {
         onError: (error) => {
           setFormError(error instanceof ApiError ? errorMessage(error) : 'No se pudo publicar');
@@ -110,9 +108,15 @@ function ComposeForm(): JSX.Element {
           <View style={styles.productChip}>
             <View style={styles.productChipText}>
               <Text style={styles.productName}>{product.name}</Text>
-              <Text style={styles.productBrand}>{product.brand}</Text>
+              {product.brand !== null ? <Text style={styles.productBrand}>{product.brand}</Text> : null}
             </View>
-            <ScoreBadge score={product.score} classification={classificationLabels[product.classification]} size="sm" />
+            {product.score !== null ? (
+              <ScoreBadge
+                score={product.score}
+                classification={product.classification !== null ? classificationLabels[product.classification] : undefined}
+                size="sm"
+              />
+            ) : null}
           </View>
         ) : null}
 

@@ -1,17 +1,20 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../services/api';
-import { ApiError } from '../services/backend';
+import { ApiError, errorMessage } from '../services/backend';
 import { getToken, setToken, clearToken } from '../services/token';
 import type { User } from '../services/schemas';
 
-export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
+/** 'error': /auth/me falló por algo distinto de 401 (red/5xx) → reintentar o cerrar sesión. */
+export type AuthStatus = 'loading' | 'authenticated' | 'anonymous' | 'error';
 
 interface AuthContextValue {
   status: AuthStatus;
   user: User | null;
+  error: string | null;
   applyAuth: (token: string, user: User) => void;
   logout: () => Promise<void>;
+  retry: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -48,18 +51,27 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
     }
   }, [meQuery.error, queryClient]);
 
+  const isUnauthorized = meQuery.error instanceof ApiError && meQuery.error.status === 401;
   const status: AuthStatus =
     token === undefined || (token !== null && meQuery.isPending)
       ? 'loading'
-      : token === null || meQuery.error !== null
+      : token === null || isUnauthorized
         ? 'anonymous'
-        : 'authenticated';
+        : meQuery.error !== null
+          ? meQuery.isFetching
+            ? 'loading'
+            : 'error'
+          : meQuery.data === undefined
+            ? 'loading'
+            : 'authenticated';
   const user = token !== null && meQuery.data !== undefined ? meQuery.data.user : null;
+  const error = status === 'error' ? errorMessage(meQuery.error) : null;
 
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
       user,
+      error,
       applyAuth: (token, user) => {
         void setToken(token);
         setTokenState(token);
@@ -70,8 +82,11 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
         setTokenState(null);
         queryClient.clear();
       },
+      retry: () => {
+        void meQuery.refetch();
+      },
     }),
-    [status, user, queryClient],
+    [status, user, error, queryClient, meQuery],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

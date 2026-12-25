@@ -52,9 +52,10 @@ export function AuthScreen({
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async (): Promise<void> => {
+    const normalizedEmail = email.trim().toLowerCase();
     const values: AuthFormValues = withUsername
-      ? { email, username, password }
-      : { email, password };
+      ? { email: normalizedEmail, username: username.trim().toLowerCase(), password }
+      : { email: normalizedEmail, password };
     const result = formSchema.safeParse(values);
     if (!result.success) {
       setErrors(fieldErrors(result.error));

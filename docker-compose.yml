@@ -1,3 +1,6 @@
+# La API corre fuera de este compose. Detrás de un proxy inverso confiable,
+# exporta TRUST_X_FORWARDED_FOR=true en el entorno de la API y haz que el
+# proxy fije/limpie X-Forwarded-For (ver README.md y .env.example).
 services:
   postgres:
     image: postgres:16-alpine

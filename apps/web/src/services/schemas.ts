@@ -24,9 +24,9 @@ export type User = z.infer<typeof userSchema>;
 export const productRefSchema = z.object({
   id: z.string(),
   name: z.string(),
-  brand: z.string(),
-  score: z.number().int().min(0).max(100),
-  classification: classificationSchema,
+  brand: z.string().nullable(),
+  score: z.number().int().min(0).max(100).nullable(),
+  classification: classificationSchema.nullable(),
 });
 export type ProductRef = z.infer<typeof productRefSchema>;
 
@@ -70,7 +70,8 @@ export const nutritionSchema = z.object({
 export type Nutrition = z.infer<typeof nutritionSchema>;
 
 export const warningSchema = z.object({
-  type: z.enum(['ingredient', 'nutrient']),
+  // Pydantic lo declara str; las reglas actuales usan ingredient | nutrient.
+  type: z.string(),
   code: z.string(),
   message: z.string(),
 });
@@ -87,7 +88,7 @@ export type AnalysisIngredient = z.infer<typeof analysisIngredientSchema>;
 
 export const analysisSchema = z.object({
   fingerprint: z.string(),
-  product: z.object({ id: z.string(), name: z.string(), brand: z.string() }),
+  product: z.object({ id: z.string(), name: z.string(), brand: z.string().nullable() }),
   ingredients: z.array(analysisIngredientSchema),
   nutrition: nutritionSchema,
   score: z.number().int().min(0).max(100),
@@ -99,11 +100,11 @@ export type Analysis = z.infer<typeof analysisSchema>;
 export const productDetailSchema = z.object({
   id: z.string(),
   name: z.string(),
-  brand: z.string(),
+  brand: z.string().nullable(),
   fingerprint: z.string(),
-  score: z.number().int().min(0).max(100),
-  classification: classificationSchema,
-  nutrition: nutritionSchema,
+  score: z.number().int().min(0).max(100).nullable(),
+  classification: classificationSchema.nullable(),
+  nutrition: nutritionSchema.nullable(),
   warnings: z.array(warningSchema),
   analysis_count: z.number().int(),
   created_at: z.string(),
@@ -158,7 +159,7 @@ export const productsResponseSchema = z.object({
 });
 export type ProductsResponse = z.infer<typeof productsResponseSchema>;
 
-export const imageUploadResponseSchema = z.object({ image_id: z.string() });
+export const imageUploadResponseSchema = z.object({ image_id: z.string(), url: z.string() });
 export type ImageUploadResponse = z.infer<typeof imageUploadResponseSchema>;
 
 // ---------- Requests (espejo de la validación server-side) ----------
@@ -179,9 +180,9 @@ export type LoginRequest = z.infer<typeof loginRequestSchema>;
 /** Al menos uno de content / image_id / product_id debe existir. */
 export const createPostRequestSchema = z
   .object({
-    content: z.string().max(2000).optional(),
-    image_id: z.string().optional(),
-    product_id: z.string().optional(),
+    content: z.string().max(2000).nullable().optional(),
+    image_id: z.string().max(25).nullable().optional(),
+    product_id: z.string().max(25).nullable().optional(),
   })
   .refine(
     (value) => Boolean(value.content?.trim() || value.image_id || value.product_id),

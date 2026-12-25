@@ -150,7 +150,7 @@ CREATE TABLE ingredients (
 |---|---|---|---|---|
 | `grasa trans` | `grasas trans`, `grasa vegetal parcialmente hidrogenada` | riesgoso | 95 | OMS: las grasas trans industriales deben eliminarse; riesgo cardiovascular |
 | `aceite parcialmente hidrogenado` | `aceite hidrogenado`, `shortening` | riesgoso | 90 | Fuente de grasas trans industriales (OMS) |
-| `jarabe de maiz alta fructosa` | `hfcs`, `jarabe de maíz de alta fructosa`, `isoglucosa`, `fructosa` | riesgoso | 85 | Azúcar añadido ultraprocesado; ligado a resistencia a la insulina en meta-análisis |
+| `jarabe de maiz alta fructosa` | `hfcs`, `jarabe de maíz de alta fructosa`, `isoglucosa` | riesgoso | 85 | Azúcar añadido ultraprocesado; ligado a resistencia a la insulina en meta-análisis |
 | `nitrito de sodio` | `e250`, `nitrito sódico` | riesgoso | 70 | Precursor de nitrosaminas; IARC clasifica la carne procesada grupo 1 |
 | `bha` | `e320`, `butilhidroxianisol` | riesgoso | 65 | Antioxidante sintético; IARC 2B |
 | `dioxido de titanio` | `e171`, `titanium dioxide` | riesgoso | 60 | EFSA 2021: no se puede considerar seguro como aditivo alimentario |
@@ -191,7 +191,7 @@ Los warnings de ingrediente van primero, luego los de nutriente. Un producto pue
 - **Función pura:** `engine.score(extracted: ExtractedProductData, ingredients: list[Ingredient]) -> HealthScore`. La tabla `ingredients` se pasa como argumento (el caso de uso `ScoreProduct` la carga del repositorio). Cero llamadas de red o disco dentro de la fórmula.
 - **Aritmética Decimal + ROUND_HALF_UP** (nunca `round()` de Python, que usa banker's rounding). Ejemplo: suma 27.5 → 28.
 - **Tests pytest (sin red):**
-  - *Casos dorados:* productos sintéticos con entrada y score esperado fijado (ej: azúcares 6.0g, sodio 210mg, sat 1.2g, fibra 2.0g, proteína 3.5g, HFCS presente → `score = 28`, `classification = "no_saludable"` — idéntico al ejemplo de `docs/api.md` §9).
+  - *Casos dorados:* productos sintéticos con entrada y score esperado fijado (ej: azúcares 6.0g, sodio 210mg, sat 1.2g, fibra 2.0g, proteína 3.5g, HFCS presente → `score = 28`, `classification = "no_saludable"` — idéntico al ejemplo de `.docs/backend/api.md` §9).
   - *Bordes:* exactamente 5g, 10g, 20g de azúcares; 120/400/600mg de sodio; 1.5/3/5g de grasas sat; fibra exactamente 3g; proteína exactamente 8g; boundary de bonus (sodio 121mg rompe bonus).
   - *Tope:* 4+ riesgosos con harm ≥ 85 → penalización = 40 exacto.
   - *Clamp:* peor caso nutricional + tope aditivos → score 0; mejor caso → 75.
@@ -202,13 +202,13 @@ Los warnings de ingrediente van primero, luego los de nutriente. Un producto pue
 
 ## 8. Ejemplos completos (verificables a mano)
 
-**Ejemplo 1 — Barrita con HFCS** (mismo que `docs/api.md` §9): azúcares añ. 6.0g → −5; sodio 210mg → −5; sat 1.2g → 0; fibra 2.0g → +5; proteína 3.5g → 0; bonus no (azúcares > 5 y sodio > 120); HFCS harm 85 → contribución 17. `score = clamp(50 + (−5 −5 +0 +5 +0 +0) − 17, 0, 100) = 28` → `no_saludable` (rojo). Warnings: HFCS (harm ≥ 50) + azúcares + sodio.
+**Ejemplo 1 — Barrita con HFCS** (mismo que `.docs/backend/api.md` §9): azúcares añ. 6.0g → −5; sodio 210mg → −5; sat 1.2g → 0; fibra 2.0g → +5; proteína 3.5g → 0; bonus no (azúcares > 5 y sodio > 120); HFCS harm 85 → contribución 17. `score = clamp(50 + (−5 −5 +0 +5 +0 +0) − 17, 0, 100) = 28` → `no_saludable` (rojo). Warnings: HFCS (harm ≥ 50) + azúcares + sodio.
 
 **Ejemplo 2 — Lenteja enlatada baja en sal:** azúcares 1.0g → 0; sodio 115mg → 0; sat 0.3g → 0; fibra 7.0g → +10; proteína 9.0g → +10; sin riesgosos, único aditivo `potasio sorbato` harm 30 → contribución 6. Bonus: azúcares ≤ 5 ✓, sodio ≤ 120 ✓, sat ≤ 1.5 ✓, pero hay un matched con harm ≥ 50? No (30 < 50) → bonus ✓ +5. `score = clamp(50 + 25 − 6, 0, 100) = 69` → `moderado` (ámbar, a 1 punto de verde). Warnings: ninguno por ingrediente (30 < 50); ningún nutriente en banda negativa → `warnings: []`.
 
 **Ejemplo 3 — Yogur azucarado con colorante:** azúcares 18g → −10; sodio 80mg → 0; sat 2.5g → −4; fibra 0g → 0; proteína 7g → +5; bonus no; `rojo allura` harm 45 → contribución 9. `score = clamp(50 + (−10 +0 −4 +0 +5 +0) − 9, 0, 100) = 32` → `no_saludable`. Warnings: azúcares y grasas saturadas (nutrientes); rojo allura NO se lista (45 < 50).
 
-El ejemplo 1 es exactamente el JSON de `docs/api.md` §9 (misma barrita, mismo score 28, mismos warnings) — los tests dorados del engine fijan este caso para garantizar que contrato y motor nunca diverjan.
+El ejemplo 1 es exactamente el JSON de `.docs/backend/api.md` §9 (misma barrita, mismo score 28, mismos warnings) — los tests dorados del engine fijan este caso para garantizar que contrato y motor nunca diverjan.
 
 ---
 

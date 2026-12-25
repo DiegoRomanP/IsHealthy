@@ -9,47 +9,44 @@
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, Response, UploadFile, status
+import hashlib
 
-from isfitness.application.errors import (
-    BusinessValidationError,
-    PayloadTooLargeError,
-    UnsupportedMediaTypeError,
-)
+from fastapi import APIRouter, Depends, File, Request, Response, UploadFile, status
 from isfitness.application.use_cases.get_image import GetImage
 from isfitness.application.use_cases.upload_image import UploadImage
-from isfitness.domain.entities.user import User
 from isfitness.presentation.dependencies import (
-    get_current_user,
     get_get_image,
+    get_token_user_id,
     get_upload_image,
 )
+from isfitness.presentation.image_upload import read_validated_image
 from isfitness.presentation.schemas.images import ImageUploadResponse
 
 router = APIRouter(prefix="/images", tags=["images"])
 
-MAX_IMAGE_BYTES = 8 * 1024 * 1024  # 8 MB (docs/api.md §11)
-ALLOWED_CONTENT_TYPES = ("image/jpeg", "image/png", "image/webp")
+
+def _etag_matches(if_none_match: str, etag: str) -> bool:
+    """Compara If-None-Match (lista o comodín) con ETag por comparación débil."""
+    for raw in if_none_match.split(","):
+        candidate = raw.strip()
+        if not candidate:
+            continue
+        if candidate == "*":
+            return True
+        if candidate.startswith("W/"):
+            candidate = candidate[2:].strip()
+        if candidate == etag:
+            return True
+    return False
 
 
 @router.post("", response_model=ImageUploadResponse, status_code=status.HTTP_201_CREATED)
 async def upload_image(
     image: UploadFile = File(...),
-    current_user: User = Depends(get_current_user),
+    _user_id: str = Depends(get_token_user_id),
     upload: UploadImage = Depends(get_upload_image),
 ) -> ImageUploadResponse:
-    content_type = image.content_type or ""
-    if content_type not in ALLOWED_CONTENT_TYPES:
-        raise UnsupportedMediaTypeError("Formato no soportado: usa JPEG, PNG o WebP.")
-    # Chequeo ANTES de materializar el cuerpo: rechaza >8 MB sin leer el
-    # stream completo (tamaño declarado del part, conocido por Starlette).
-    if image.size is not None and image.size > MAX_IMAGE_BYTES:
-        raise PayloadTooLargeError("La imagen supera el máximo de 8 MB.")
-    data = await image.read()
-    if not data:
-        raise BusinessValidationError("La imagen está vacía.")
-    if len(data) > MAX_IMAGE_BYTES:
-        raise PayloadTooLargeError("La imagen supera el máximo de 8 MB.")
+    data, content_type = await read_validated_image(image)
     image_id = await upload.execute(data, content_type)
     return ImageUploadResponse(image_id=image_id, url=f"/api/v1/images/{image_id}")
 
@@ -57,7 +54,20 @@ async def upload_image(
 @router.get("/{image_id}")
 async def get_image(
     image_id: str,
+    request: Request,
     get_image_use_case: GetImage = Depends(get_get_image),
 ) -> Response:
     stored = await get_image_use_case.execute(image_id)
-    return Response(content=stored.data, media_type=stored.content_type)
+    etag = f'"{hashlib.sha256(stored.data).hexdigest()}"'
+    headers = {
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "ETag": etag,
+    }
+    if_none_match = request.headers.get("if-none-match")
+    if if_none_match and _etag_matches(if_none_match, etag):
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    return Response(
+        content=stored.data,
+        media_type=stored.content_type,
+        headers=headers,
+    )

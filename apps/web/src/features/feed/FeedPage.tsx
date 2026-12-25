@@ -1,14 +1,22 @@
 import { Link } from 'react-router-dom';
 import { Button, EmptyState, PageSpinner, Spinner } from '../../components/ui';
+import { useAuth } from '../../hooks/useAuth';
 import { useInView } from '../../hooks/useInView';
 import { errorMessage } from '../../services/backend';
-import { useFeed, useLikeToggle } from './hooks';
+import type { Post } from '../../services/schemas';
+import { useDeletePost, useFeed } from './hooks';
 import PostCard from './PostCard';
 
 /** Feed con scroll infinito (IntersectionObserver sobre el sentinel). */
 export default function FeedPage(): JSX.Element {
   const feed = useFeed();
-  const { toggleLike, pendingPostId } = useLikeToggle();
+  const { user } = useAuth();
+  const deletePost = useDeletePost();
+
+  function handleDelete(post: Post): void {
+    if (!window.confirm('¿Eliminar esta publicación? Esta acción no se puede deshacer.')) return;
+    deletePost.mutate(post.id);
+  }
 
   const posts = feed.data?.pages.flatMap((page) => page.posts) ?? [];
 
@@ -30,6 +38,11 @@ export default function FeedPage(): JSX.Element {
           ＋ Publicar
         </Link>
       </div>
+      {deletePost.isError ? (
+        <p className="form-error" role="alert">
+          {errorMessage(deletePost.error)}
+        </p>
+      ) : null}
       {feed.isError ? (
         <EmptyState
           emoji="⚠️"
@@ -55,8 +68,8 @@ export default function FeedPage(): JSX.Element {
               <PostCard
                 key={post.id}
                 post={post}
-                onToggleLike={toggleLike}
-                likePending={pendingPostId === post.id}
+                onDelete={user?.id === post.user.id ? handleDelete : undefined}
+                deletePending={deletePost.isPending && deletePost.variables === post.id}
               />
             ))}
           </div>

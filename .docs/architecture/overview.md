@@ -40,7 +40,7 @@ flowchart TB
     INFRA -->|HTTP| GEM
 ```
 
-Regla de dependencias (hexagonal): `presentation → application → domain`, y `infrastructure` implementa los puertos que `domain` define. **Nada de `domain` importa FastAPI, SQLAlchemy, Redis ni ningún framework.** El motor de scoring vive en `domain` como función pura (ver `docs/scoring.md`).
+Regla de dependencias (hexagonal): `presentation → application → domain`, y `infrastructure` implementa los puertos que `domain` define. **Nada de `domain` importa FastAPI, SQLAlchemy, Redis ni ningún framework.** El motor de scoring vive en `domain` como función pura (ver `.docs/backend/scoring.md`).
 
 **Monorepo (pnpm workspace):**
 
@@ -53,7 +53,7 @@ IsFitNess/
 ├── packages/
 │   └── shared/     # contratos compartidos entre web y mobile (validación Zod, tipos)
 ├── docker-compose.yml   # postgres:16-alpine · redis:7-alpine · minio
-└── docs/          # arquitectura · api · scoring
+└── .docs/         # architecture/ · backend/ · frontend/ · research/
 ```
 
 Gemini no está en `docker-compose.yml`: es un servicio externo al que se accede por HTTP (`GeminiVisionClient`), y es el **único** componente no determinista del sistema; todo lo demás (scoring, matching, clasificación) es local y reproducible.
@@ -112,7 +112,7 @@ apps/api/src/isfitness/
     │   ├── comments.py          # GET/POST /posts/{id}/comments
     │   ├── analysis.py          # POST /analysis (multipart) + POST /posts/{id}/like + DELETE
     │   └── products.py          # GET /products/{id} · GET /products?q=
-    ├── schemas/                 # Pydantic v2 — espejo exacto de docs/api.md
+    ├── schemas/                 # Pydantic v2 — espejo exacto de .docs/backend/api.md
     └── dependencies.py          # DI: current_user, repos, use cases (FastAPI Depends)
 ```
 
@@ -182,7 +182,7 @@ sequenceDiagram
         API-->>C: 200 {analysis, cached: true} — sin re-puntuar
     else fingerprint nuevo
         API->>E: ExtractedProductData + IngredientRepository
-        E->>E: matching de ingredientes contra la BD (reglas de docs/scoring.md)
+        E->>E: matching de ingredientes contra la BD (reglas de .docs/backend/scoring.md)
         E->>E: score = clamp(50 + puntos_nutricionales − penalización_aditivos, 0, 100)
         E-->>API: HealthScore {score, classification, warnings}
         API->>DB: INSERT/SELECT Product por fingerprint (dedupe canónico)
@@ -200,7 +200,7 @@ Puntos clave del flujo:
 
 1. **La IA solo extrae datos.** Gemini Vision se invoca con *JSON mode* (`response_mime_type: application/json` + schema estricto: `product{name, brand}`, `ingredients[]`, `nutrition` por porción). Nunca decide el score.
 2. **Huella de producto (`fingerprint`).** SHA-256 sobre el JSON canónico (nombre+marca normalizados, ingredientes ordenados, nutrición por porción redondeada a 1 decimal). Dos fotos distintas del mismo producto producen la misma huella → mismo `Product` en la BD y cache hit en Redis (`analysis:{fingerprint}`, TTL 7 días). Respuesta `200 cached: true` si es hit, `202 cached: false` si se acaba de analizar.
-3. **Motor determinista.** `engine.py` es una función pura: entrada (`ExtractedProductData` + lista de `Ingredient`) → salida (`HealthScore`). Sin llamadas de red, sin aleatoriedad, aritmética `Decimal`. El caso de uso `ScoreProduct` solo carga la tabla `ingredients` y llama a la función. Diseño completo en `docs/scoring.md`.
+3. **Motor determinista.** `engine.py` es una función pura: entrada (`ExtractedProductData` + lista de `Ingredient`) → salida (`HealthScore`). Sin llamadas de red, sin aleatoriedad, aritmética `Decimal`. El caso de uso `ScoreProduct` solo carga la tabla `ingredients` y llama a la función. Diseño completo en `.docs/backend/scoring.md`.
 4. **Publicación opcional.** El cliente recibe `analysis.product.id` y decide si crear un `Post` que lo referencie. El post usa el `Product` canónico deduplicado por huella, no una copia.
 
 ---
@@ -225,10 +225,10 @@ src/                      # apps/web y apps/mobile (misma estructura)
 └── lib/                  # utilidades puras (formato de fechas, score→color)
 ```
 
-- **Estado de servidor: TanStack Query** en ambos frontends (no Redux global): cada endpoint de `docs/api.md` es una query key (`['feed', cursor]`, `['post', id]`, `['analysis', fingerprint]`) con `staleTime` por recurso. El estado local efímero (formularios) es `useState`/hooks de feature.
+- **Estado de servidor: TanStack Query** en ambos frontends (no Redux global): cada endpoint de `.docs/backend/api.md` es una query key (`['feed', cursor]`, `['post', id]`, `['analysis', fingerprint]`) con `staleTime` por recurso. El estado local efímero (formularios) es `useState`/hooks de feature.
 - **Responsive mobile-first:** el diseño se define para 360px y se escala por breakpoints (web) y por dimensiones nativas (mobile). Componentes `ui/` con la misma API en ambos runtimes.
-- **`packages/shared`** aloja los schemas Zod y tipos TypeScript derivados del contrato (`docs/api.md`), consumidos por web y mobile para validar respuestas en runtime; evita divergencia entre clientes.
-- **Validación:** Pydantic v2 (server) es la autoridad; Zod (client) refleja los mismos shapes para validar respuestas y formularios. Ambos derivan de `docs/api.md` como única fuente de verdad (OpenAPI-first).
+- **`packages/shared`** aloja los schemas Zod y tipos TypeScript derivados del contrato (`.docs/backend/api.md`), consumidos por web y mobile para validar respuestas en runtime; evita divergencia entre clientes.
+- **Validación:** Pydantic v2 (server) es la autoridad; Zod (client) refleja los mismos shapes para validar respuestas y formularios. Ambos derivan de `.docs/backend/api.md` como única fuente de verdad (OpenAPI-first).
 
 ---
 
@@ -238,10 +238,10 @@ src/                      # apps/web y apps/mobile (misma estructura)
 |---|---|
 | **Repository** | `domain/ports/repositories.py` define interfaces; `infrastructure/persistence/` las implementa con SQLAlchemy 2. Los casos de uso solo conocen los puertos. |
 | **DI con `Depends`** | `presentation/dependencies.py` construye repos, cache, storage, vision y casos de uso con `Depends`, inyectados en los routers. Ningún router instancia un adaptador directamente. |
-| **Pydantic (server) + Zod (client)** | Request/response schemas en `presentation/schemas/` (Pydantic v2); espejo Zod en `packages/shared`. Contrato único: `docs/api.md`. |
+| **Pydantic (server) + Zod (client)** | Request/response schemas en `presentation/schemas/` (Pydantic v2); espejo Zod en `packages/shared`. Contrato único: `.docs/backend/api.md`. |
 | **Cache-aside** | Los casos de uso consultan Redis primero; si hay miss, consultan la BD y repueblan Redis con TTL. Invalidación por TTL corto (feed) o por huella estable (análisis). |
 | **Optimistic updates** | TanStack Query muta la UI antes de la respuesta (like, comment) y hace rollback automático si el servidor responde error. |
-| **Cursor pagination** | Todas las listas (feed, comentarios, productos) usan keyset `(created_at DESC, id DESC)` con `next_cursor` opaco; sin OFFSET. Detalle en `docs/api.md`. |
+| **Cursor pagination** | Todas las listas (feed, comentarios, productos) usan keyset `(created_at DESC, id DESC)` con `next_cursor` opaco; sin OFFSET. Detalle en `.docs/backend/api.md`. |
 
 ---
 

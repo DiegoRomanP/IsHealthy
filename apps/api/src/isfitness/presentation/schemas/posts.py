@@ -1,7 +1,7 @@
 """Schemas de posts y feed (docs/api.md §3, §5, §6)."""
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from isfitness.presentation.schemas.common import ISODateTime, UserRefSchema
 
@@ -23,6 +23,15 @@ class CreatePostRequest(BaseModel):
     content: str | None = Field(default=None, max_length=2000)
     image_id: str | None = Field(default=None, max_length=25)
     product_id: str | None = Field(default=None, max_length=25)
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def _strip_content(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.strip()
+            if not value:
+                raise ValueError("El contenido no puede estar vacío")
+        return value
 
     @model_validator(mode="after")
     def _require_any(self) -> "CreatePostRequest":

@@ -7,6 +7,10 @@ from __future__ import annotations
 
 from isfitness.application.dtos import AuthResult, UserDTO
 from isfitness.application.errors import AlreadyExistsError
+from isfitness.application.validation import (
+    ensure_password_within_bcrypt_limit,
+    normalize_email,
+)
 from isfitness.domain.entities.user import User
 from isfitness.domain.ids import new_id
 from isfitness.domain.ports.hasher import PasswordHasher
@@ -29,6 +33,8 @@ class RegisterUser:
         self._clock = clock
 
     async def execute(self, email: str, password: str, username: str) -> AuthResult:
+        email = normalize_email(email)
+        ensure_password_within_bcrypt_limit(password)
         if await self._users.get_by_email(email) is not None:
             raise AlreadyExistsError("El email ya está registrado")
         if await self._users.get_by_username(username) is not None:

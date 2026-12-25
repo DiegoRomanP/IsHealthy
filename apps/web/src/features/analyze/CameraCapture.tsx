@@ -9,7 +9,11 @@ interface CameraCaptureProps {
  * Modal de cámara: getUserMedia con facingMode 'environment' (cámara trasera en
  * móvil; webcam en desktop). Captura frame → Blob WebP y llama onCapture.
  */
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export default function CameraCapture({ onCapture, onClose }: CameraCaptureProps): JSX.Element {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,6 +45,43 @@ export default function CameraCapture({ onCapture, onClose }: CameraCaptureProps
     };
   }, []);
 
+  // Accesibilidad del modal: Escape cierra, Tab atrapado dentro y foco inicial
+  // en el primer control; al desmontar devuelve el foco al elemento previo.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const getFocusable = (): HTMLElement[] =>
+      Array.from(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? []);
+    getFocusable()[0]?.focus();
+
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = getFocusable();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !dialog?.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !dialog?.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [onClose]);
+
   function handleCapture(): void {
     const video = videoRef.current;
     if (video === null || video.videoWidth === 0) return;
@@ -60,7 +101,14 @@ export default function CameraCapture({ onCapture, onClose }: CameraCaptureProps
   }
 
   return (
-    <div className="camera-modal" role="dialog" aria-modal="true" aria-label="Capturar foto">
+    <div
+      ref={dialogRef}
+      className="camera-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Capturar foto"
+      tabIndex={-1}
+    >
       <div className="camera-modal__panel">
         <video ref={videoRef} className="camera-modal__video" playsInline muted autoPlay />
         {error !== null ? (

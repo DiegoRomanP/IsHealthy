@@ -3,8 +3,15 @@
 Nivel 1 (exacto): texto normalizado == name o alias de una fila.
 Nivel 2 (tokens): todos los tokens de un name/alias aparecen como tokens
 CONTIGUOS del texto del ingrediente.
-Desempate: mayor harm_score; empate → name alfabéticamente menor.
-Sin match → matched=False, sin penalización, sin warning.
+
+Precedencia estricta: si existe al menos un match de Nivel 1, se resuelve
+entre esos candidatos SIN considerar los de Nivel 2. Solo si no hay Nivel 1
+se consultan los matches por tokens.
+Desempate dentro de cada nivel: mayor harm_score; empate → name alfabéticamente
+menor. Sin match → matched=False, sin penalización, sin warning.
+
+`match_ingredients` precomputa las formas normalizadas de la tabla una sola
+vez para todos los ingredientes extraídos.
 """
 from __future__ import annotations
 
@@ -31,51 +38,90 @@ class IngredientMatch:
     description: str | None = None
 
 
-def _tokens_contiguous(text_tokens: list[str], candidate: str) -> bool:
-    cand_tokens = normalize_text(candidate).split()
-    length = len(cand_tokens)
-    if length == 0:
+@dataclass(frozen=True, slots=True)
+class _PreparedRow:
+    row: Ingredient
+    exact_forms: frozenset[str]
+    token_forms: tuple[tuple[str, ...], ...]
+
+
+def _prepare(table: Sequence[Ingredient]) -> tuple[_PreparedRow, ...]:
+    prepared: list[_PreparedRow] = []
+    for row in table:
+        candidates = (row.name, *row.aliases)
+        normalized_forms = {
+            normalized
+            for candidate in candidates
+            if (normalized := normalize_text(candidate))
+        }
+        token_forms = tuple(
+            dict.fromkeys(tuple(form.split()) for form in normalized_forms)
+        )
+        prepared.append(
+            _PreparedRow(
+                row=row,
+                exact_forms=frozenset(normalized_forms),
+                token_forms=token_forms,
+            )
+        )
+    return tuple(prepared)
+
+
+def _tokens_contiguous(text_tokens: list[str], candidate: tuple[str, ...]) -> bool:
+    length = len(candidate)
+    if length == 0 or length > len(text_tokens):
         return False
     return any(
-        text_tokens[i : i + length] == cand_tokens
+        tuple(text_tokens[i : i + length]) == candidate
         for i in range(len(text_tokens) - length + 1)
     )
 
 
-def _row_matches(norm: str, row: Ingredient) -> bool:
-    if norm == normalize_text(row.name):
+def _better(candidate: Ingredient, current: Ingredient | None) -> bool:
+    if current is None:
         return True
-    return any(norm == normalize_text(alias) for alias in row.aliases) or any(
-        _tokens_contiguous(norm.split(), candidate)
-        for candidate in (row.name, *row.aliases)
+    return candidate.harm_score > current.harm_score or (
+        candidate.harm_score == current.harm_score and candidate.name < current.name
     )
 
 
-def match_one(text: str, table: Sequence[Ingredient]) -> Ingredient | None:
-    norm = normalize_text(text)
+def _match_prepared(
+    norm: str, prepared: Sequence[_PreparedRow]
+) -> Ingredient | None:
     if not norm:
         return None
-    best: Ingredient | None = None
-    for row in table:
-        if not _row_matches(norm, row):
-            continue
-        if best is None:
-            best = row
-            continue
-        # Desempate determinista: harm DESC, name ASC (orden de la tabla irrelevante).
-        if row.harm_score > best.harm_score or (
-            row.harm_score == best.harm_score and row.name < best.name
-        ):
-            best = row
-    return best
+
+    # Nivel 1: exacto tiene precedencia estricta sobre cualquier Nivel 2.
+    best_exact: Ingredient | None = None
+    for item in prepared:
+        if norm in item.exact_forms and _better(item.row, best_exact):
+            best_exact = item.row
+    if best_exact is not None:
+        return best_exact
+
+    # Nivel 2: todos los tokens del nombre/alias contiguos en el texto.
+    text_tokens = norm.split()
+    best_tokens: Ingredient | None = None
+    for item in prepared:
+        if any(
+            _tokens_contiguous(text_tokens, candidate)
+            for candidate in item.token_forms
+        ) and _better(item.row, best_tokens):
+            best_tokens = item.row
+    return best_tokens
+
+
+def match_one(text: str, table: Sequence[Ingredient]) -> Ingredient | None:
+    return _match_prepared(normalize_text(text), _prepare(table))
 
 
 def match_ingredients(
     texts: Sequence[str], table: Sequence[Ingredient]
 ) -> list[IngredientMatch]:
+    prepared = _prepare(table)
     matches: list[IngredientMatch] = []
     for text in texts:
-        row = match_one(text, table)
+        row = _match_prepared(normalize_text(text), prepared)
         if row is None:
             matches.append(IngredientMatch(text=text, matched=False))
         else:

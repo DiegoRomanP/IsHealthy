@@ -51,12 +51,19 @@ IsFitNess/
    > `JWT_SECRET` sigue siendo `change-me`. Define `JWT_SECRET` (y
    > `ENVIRONMENT`) en el `.env` antes de levantar producción/staging.
 
+   > **Proxy inverso y rate limit:** por defecto la API usa la IP del socket
+   > peer para limitar login/registro. Si la API está detrás de un proxy
+   > confiable, activa `TRUST_X_FORWARDED_FOR=true` en su entorno; el proxy
+   > debe fijar o limpiar `X-Forwarded-For` y añadir al final la IP del
+   > cliente (la API solo confía en el salto más a la derecha, nunca en
+   > valores aportados por el cliente). Ver `.env.example`.
+
 3. Instalar la API y sus dependencias (dentro de un venv de `apps/api`):
 
    ```bash
    cd apps/api
    pip install -e ".[dev]"
-   alembic upgrade head          # migraciones → head (0003)
+   alembic upgrade head          # migraciones → head (0005)
    uvicorn isfitness.main:app --port 8000
    ```
 
@@ -93,4 +100,4 @@ cd apps/api/load && locust -H http://localhost:8000
   → `201 {image_id, url}`; `GET /api/v1/images/{image_id}` es público y
   sirve los bytes — así se suben y muestran las fotos de los posts.
 - `POST /api/v1/analysis` (foto del envase) · feed · posts · likes ·
-  comments · products. Contrato completo en `docs/api.md`.
+  comments · products. Contrato completo en `.docs/backend/api.md`.

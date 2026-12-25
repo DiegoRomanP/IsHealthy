@@ -12,7 +12,7 @@ from isfitness.domain.entities.ingredient import Ingredient
 from isfitness.domain.entities.like import Like
 from isfitness.domain.entities.post import Post
 from isfitness.domain.entities.product import Product
-from isfitness.domain.entities.user import User
+from isfitness.domain.entities.user import User, UserRef
 from isfitness.domain.ports.cache import FeedCache
 from isfitness.domain.ports.storage import StoredImage
 
@@ -51,6 +51,10 @@ class FakeUserRepository:
 
     async def get_by_id(self, user_id: str) -> User | None:
         return self._by_id.get(user_id)
+
+    async def get_ref_by_id(self, user_id: str) -> UserRef | None:
+        user = self._by_id.get(user_id)
+        return UserRef(id=user.id, username=user.username) if user else None
 
     async def get_by_ids(self, user_ids: list[str]) -> dict[str, User]:
         return {uid: u for uid, u in self._by_id.items() if uid in user_ids}
@@ -160,6 +164,9 @@ class FakeLikeRepository:
 class FakeProductRepository:
     def __init__(self, products: list[Product] | None = None) -> None:
         self._by_id = {p.id: p for p in (products or [])}
+        self.get_by_fingerprint_calls = 0
+        self.add_calls = 0
+        self.bump_calls = 0
 
     async def get(self, product_id: str) -> Product | None:
         return self._by_id.get(product_id)
@@ -168,12 +175,14 @@ class FakeProductRepository:
         return {pid: p for pid, p in self._by_id.items() if pid in product_ids}
 
     async def get_by_fingerprint(self, fingerprint: str) -> Product | None:
+        self.get_by_fingerprint_calls += 1
         for product in self._by_id.values():
             if product.fingerprint == fingerprint:
                 return product
         return None
 
     async def add(self, product: Product) -> Product:
+        self.add_calls += 1
         if product.fingerprint and any(
             p.fingerprint == product.fingerprint for p in self._by_id.values()
         ):
@@ -201,6 +210,7 @@ class FakeProductRepository:
         return rows[:limit]
 
     async def bump_analysis_count(self, product_id: str) -> None:
+        self.bump_calls += 1
         product = self._by_id.get(product_id)
         if product is not None:
             self._by_id[product_id] = replace(
@@ -220,17 +230,30 @@ class FakeAnalysisCache:
     """Cache de análisis in-memory; cuenta operaciones para aserciones."""
 
     def __init__(self) -> None:
-        self._by_hash: dict[str, str] = {}
-        self.set_calls = 0
+        self._fingerprints: dict[str, str] = {}
+        self._analyses: dict[str, bytes] = {}
+        self.set_fingerprint_calls = 0
+        self.set_analysis_calls = 0
+        self.get_analysis_calls = 0
 
-    async def get_product_id(self, image_hash: str) -> str | None:
-        return self._by_hash.get(image_hash)
+    async def get_fingerprint(self, image_hash: str) -> str | None:
+        return self._fingerprints.get(image_hash)
 
-    async def set_product_id(
-        self, image_hash: str, product_id: str, ttl_seconds: int
+    async def set_fingerprint(
+        self, image_hash: str, fingerprint: str, ttl_seconds: int
     ) -> None:
-        self.set_calls += 1
-        self._by_hash[image_hash] = product_id
+        self.set_fingerprint_calls += 1
+        self._fingerprints[image_hash] = fingerprint
+
+    async def get_analysis(self, fingerprint: str) -> bytes | None:
+        self.get_analysis_calls += 1
+        return self._analyses.get(fingerprint)
+
+    async def set_analysis(
+        self, fingerprint: str, payload: bytes, ttl_seconds: int
+    ) -> None:
+        self.set_analysis_calls += 1
+        self._analyses[fingerprint] = payload
 
 
 class FakeImageStorage:

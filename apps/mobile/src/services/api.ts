@@ -32,6 +32,30 @@ interface ApiErrorBody {
   code?: unknown;
 }
 
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    throw new ApiError(500, 'INTERNAL_ERROR', 'Respuesta del servidor inválida');
+  }
+}
+
+async function readApiError(response: Response): Promise<ApiError> {
+  let code: string | null = null;
+  let message = `Error HTTP ${response.status}`;
+  try {
+    const parsed: unknown = await response.json();
+    if (typeof parsed === 'object' && parsed !== null) {
+      const body = parsed as ApiErrorBody;
+      if (typeof body.detail === 'string') message = body.detail;
+      if (typeof body.code === 'string') code = body.code;
+    }
+  } catch {
+    // sin cuerpo JSON → mensaje genérico
+  }
+  return new ApiError(response.status, code, message);
+}
+
 async function request<S extends z.ZodTypeAny>(
   path: string,
   schema: S,
@@ -52,18 +76,12 @@ async function request<S extends z.ZodTypeAny>(
     throw new ApiError(0, 'NETWORK', 'No se pudo conectar con el servidor');
   }
   if (!response.ok) {
-    let code: string | null = null;
-    let message = `Error HTTP ${response.status}`;
-    try {
-      const parsed: ApiErrorBody = await response.json();
-      if (typeof parsed.detail === 'string') message = parsed.detail;
-      if (typeof parsed.code === 'string') code = parsed.code;
-    } catch {
-      // sin cuerpo JSON → mensaje genérico
-    }
-    throw new ApiError(response.status, code, message);
+    throw await readApiError(response);
   }
-  const data: unknown = await response.json();
+  const data: unknown =
+    response.status === 204
+      ? undefined // DELETE y unlike responden 204 sin cuerpo (docs/api.md)
+      : await readJson(response);
   const result = schema.safeParse(data);
   if (!result.success) {
     throw new ApiError(500, 'INTERNAL_ERROR', 'Respuesta del servidor inválida');
@@ -117,10 +135,10 @@ const httpBackend: ApiBackend = {
     });
   },
   likePost(postId: string) {
-    return request(`/posts/${encodeURIComponent(postId)}/likes`, likeResponseSchema, { method: 'POST' });
+    return request(`/posts/${encodeURIComponent(postId)}/like`, likeResponseSchema, { method: 'POST' });
   },
   unlikePost(postId: string) {
-    return request(`/posts/${encodeURIComponent(postId)}/likes`, z.void(), { method: 'DELETE' });
+    return request(`/posts/${encodeURIComponent(postId)}/like`, z.void(), { method: 'DELETE' });
   },
   async analyzeImage(image: ImageInput) {
     const token = await getToken();
@@ -131,24 +149,20 @@ const httpBackend: ApiBackend = {
       type: image.mimeType,
       name: image.fileName ?? 'upload.jpg',
     } as unknown as Blob);
-    const response = await fetch(`${BASE_URL}/analysis`, {
-      method: 'POST',
-      headers: token !== null ? { Authorization: `Bearer ${token}` } : undefined,
-      body: form,
-    });
-    if (!response.ok) {
-      let code: string | null = null;
-      let message = `Error HTTP ${response.status}`;
-      try {
-        const parsed: ApiErrorBody = await response.json();
-        if (typeof parsed.detail === 'string') message = parsed.detail;
-        if (typeof parsed.code === 'string') code = parsed.code;
-      } catch {
-        // sin cuerpo JSON
-      }
-      throw new ApiError(response.status, code, message);
+    let response: Response;
+    try {
+      response = await fetch(`${BASE_URL}/analysis`, {
+        method: 'POST',
+        headers: token !== null ? { Authorization: `Bearer ${token}` } : undefined,
+        body: form,
+      });
+    } catch {
+      throw new ApiError(0, 'NETWORK', 'No se pudo conectar con el servidor');
     }
-    const data: unknown = await response.json();
+    if (!response.ok) {
+      throw await readApiError(response);
+    }
+    const data = await readJson(response);
     const result = analysisResponseSchema.safeParse(data);
     if (!result.success) {
       throw new ApiError(500, 'INTERNAL_ERROR', 'Respuesta del servidor inválida');
@@ -163,24 +177,20 @@ const httpBackend: ApiBackend = {
       type: image.mimeType,
       name: image.fileName ?? 'upload.jpg',
     } as unknown as Blob);
-    const response = await fetch(`${BASE_URL}/images`, {
-      method: 'POST',
-      headers: token !== null ? { Authorization: `Bearer ${token}` } : undefined,
-      body: form,
-    });
-    if (!response.ok) {
-      let code: string | null = null;
-      let message = `Error HTTP ${response.status}`;
-      try {
-        const parsed: ApiErrorBody = await response.json();
-        if (typeof parsed.detail === 'string') message = parsed.detail;
-        if (typeof parsed.code === 'string') code = parsed.code;
-      } catch {
-        // sin cuerpo JSON
-      }
-      throw new ApiError(response.status, code, message);
+    let response: Response;
+    try {
+      response = await fetch(`${BASE_URL}/images`, {
+        method: 'POST',
+        headers: token !== null ? { Authorization: `Bearer ${token}` } : undefined,
+        body: form,
+      });
+    } catch {
+      throw new ApiError(0, 'NETWORK', 'No se pudo conectar con el servidor');
     }
-    const data: unknown = await response.json();
+    if (!response.ok) {
+      throw await readApiError(response);
+    }
+    const data = await readJson(response);
     const result = imageUploadResponseSchema.safeParse(data);
     if (!result.success) {
       throw new ApiError(500, 'INTERNAL_ERROR', 'Respuesta del servidor inválida');

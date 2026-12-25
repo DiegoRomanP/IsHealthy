@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import io
 import logging
+import threading
 from uuid import uuid4
 
 from minio import Minio
@@ -41,18 +42,31 @@ class MinioStorage:
         self._secret_key = secret_key
         self._bucket = bucket
         self._secure = secure
+        self._client_instance: Minio | None = None
+        self._bucket_ready = False
+        self._lock = threading.Lock()
 
     def _client(self) -> Minio:
-        return Minio(
-            self._endpoint,
-            access_key=self._access_key,
-            secret_key=self._secret_key,
-            secure=self._secure,
-        )
+        if self._client_instance is None:
+            with self._lock:
+                if self._client_instance is None:
+                    self._client_instance = Minio(
+                        self._endpoint,
+                        access_key=self._access_key,
+                        secret_key=self._secret_key,
+                        secure=self._secure,
+                    )
+        return self._client_instance
 
     def _ensure_bucket(self, client: Minio) -> None:
-        if not client.bucket_exists(self._bucket):
-            client.make_bucket(self._bucket)
+        if self._bucket_ready:
+            return
+        with self._lock:
+            if self._bucket_ready:
+                return
+            if not client.bucket_exists(self._bucket):
+                client.make_bucket(self._bucket)
+            self._bucket_ready = True
 
     # -- ImageStorage (análisis): degradación silenciosa -------------------
 

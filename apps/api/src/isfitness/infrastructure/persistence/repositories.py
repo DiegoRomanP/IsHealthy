@@ -21,7 +21,7 @@ from isfitness.domain.entities.like import Like
 from isfitness.domain.entities.nutrition import NutritionPerServing
 from isfitness.domain.entities.post import Post
 from isfitness.domain.entities.product import Product
-from isfitness.domain.entities.user import User
+from isfitness.domain.entities.user import User, UserRef
 from isfitness.domain.ports.repositories import CursorKey
 from isfitness.domain.scoring.matching import IngredientMatch
 from isfitness.infrastructure.persistence.models import (
@@ -154,6 +154,14 @@ class SqlAlchemyUserRepository:
     async def get_by_id(self, user_id: str) -> User | None:
         obj = await self._session.get(UserORM, user_id)
         return _user_from_orm(obj) if obj is not None else None
+
+    async def get_ref_by_id(self, user_id: str) -> UserRef | None:
+        row = (
+            await self._session.execute(
+                select(UserORM.id, UserORM.username).where(UserORM.id == user_id)
+            )
+        ).first()
+        return UserRef(id=row.id, username=row.username) if row is not None else None
 
     async def get_by_ids(self, user_ids: list[str]) -> dict[str, User]:
         if not user_ids:

@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/backend';
+import type { Post } from '../../services/schemas';
 import { useAuth } from '../../hooks/useAuth';
 import { useInView } from '../../hooks/useInView';
 import { timeAgo } from '../../lib/format';
 import { Avatar, Button, EmptyState, PageSpinner, Spinner, Textarea } from '../../components/ui';
 import PostCard from '../feed/PostCard';
-import { useLikeToggle } from '../feed/hooks';
+import { useDeletePost } from '../feed/hooks';
 import { useComments, useCreateComment } from './hooks';
 
 export default function PostDetailPage(): JSX.Element {
@@ -21,6 +22,7 @@ export default function PostDetailPage(): JSX.Element {
 
 function PostDetail({ postId }: { postId: string }): JSX.Element {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const postQuery = useQuery({
     queryKey: ['post', postId],
     queryFn: () => api.getPost(postId),
@@ -29,7 +31,7 @@ function PostDetail({ postId }: { postId: string }): JSX.Element {
   });
   const commentsQuery = useComments(postId);
   const createComment = useCreateComment(postId);
-  const { toggleLike, pendingPostId } = useLikeToggle();
+  const deletePost = useDeletePost();
   const [text, setText] = useState('');
 
   const sentinelRef = useInView<HTMLDivElement>(() => {
@@ -42,8 +44,13 @@ function PostDetail({ postId }: { postId: string }): JSX.Element {
     event.preventDefault();
     const content = text.trim();
     if (content === '') return;
-    setText('');
-    createComment.mutate(content);
+    // El textarea solo se limpia cuando el servidor confirma el comentario.
+    createComment.mutate(content, { onSuccess: () => setText('') });
+  }
+
+  function handleDelete(target: Post): void {
+    if (!window.confirm('¿Eliminar esta publicación? Esta acción no se puede deshacer.')) return;
+    deletePost.mutate(target.id, { onSuccess: () => navigate('/', { replace: true }) });
   }
 
   if (postQuery.isPending) {
@@ -75,7 +82,16 @@ function PostDetail({ postId }: { postId: string }): JSX.Element {
         </Link>
         <h1 className="page-title">Publicación</h1>
       </div>
-      <PostCard post={post} onToggleLike={toggleLike} likePending={pendingPostId === post.id} />
+      {deletePost.isError ? (
+        <p className="form-error" role="alert">
+          {errorMessage(deletePost.error)}
+        </p>
+      ) : null}
+      <PostCard
+        post={post}
+        onDelete={user?.id === post.user.id ? handleDelete : undefined}
+        deletePending={deletePost.isPending && deletePost.variables === post.id}
+      />
       <section className="comments" aria-label="Comentarios">
         <h2 className="comments__title">Comentarios</h2>
         <form className="composer" onSubmit={handleSubmit}>
@@ -99,24 +115,43 @@ function PostDetail({ postId }: { postId: string }): JSX.Element {
         {commentsQuery.isPending ? (
           <PageSpinner label="Cargando comentarios…" />
         ) : comments.length === 0 ? (
-          <EmptyState emoji="💬" title="Sin comentarios" description="¡Sé el primero en comentar!" />
+          commentsQuery.isError ? (
+            <EmptyState
+              emoji="⚠️"
+              title="No se pudieron cargar los comentarios"
+              description={errorMessage(commentsQuery.error)}
+              action={<Button onClick={() => void commentsQuery.refetch()}>Reintentar</Button>}
+            />
+          ) : (
+            <EmptyState emoji="💬" title="Sin comentarios" description="¡Sé el primero en comentar!" />
+          )
         ) : (
-          <ul className="comments__list">
-            {comments.map((comment) => (
-              <li key={comment.id} className="comment">
-                <Avatar username={comment.user.username} size="sm" />
-                <div className="comment__body">
-                  <div className="comment__meta">
-                    <span className="comment__author">{comment.user.username}</span>
-                    <time dateTime={comment.created_at}>{timeAgo(comment.created_at)}</time>
+          <>
+            {commentsQuery.isError ? (
+              <div className="comments__error" role="alert">
+                <p className="form-error">
+                  No se pudieron cargar los comentarios: {errorMessage(commentsQuery.error)}
+                </p>
+                <Button onClick={() => void commentsQuery.refetch()}>Reintentar</Button>
+              </div>
+            ) : null}
+            <ul className="comments__list">
+              {comments.map((comment) => (
+                <li key={comment.id} className="comment">
+                  <Avatar username={comment.user.username} size="sm" />
+                  <div className="comment__body">
+                    <div className="comment__meta">
+                      <span className="comment__author">{comment.user.username}</span>
+                      <time dateTime={comment.created_at}>{timeAgo(comment.created_at)}</time>
+                    </div>
+                    <p className="comment__content">{comment.content}</p>
                   </div>
-                  <p className="comment__content">{comment.content}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
-        {commentsQuery.hasNextPage ? (
+        {!commentsQuery.isError && commentsQuery.hasNextPage ? (
           <div ref={sentinelRef} className="feed-sentinel" aria-hidden="true">
             {commentsQuery.isFetchingNextPage ? <Spinner /> : null}
           </div>

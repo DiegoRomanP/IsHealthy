@@ -29,8 +29,8 @@ from isfitness.application.use_cases.score_product import ScoreProduct
 from isfitness.application.use_cases.search_products import SearchProducts
 from isfitness.application.use_cases.unlike_post import UnlikePost
 from isfitness.application.use_cases.upload_image import UploadImage
-from isfitness.domain.entities.user import User
-from isfitness.domain.ports.cache import AnalysisCache
+from isfitness.domain.entities.user import UserRef
+from isfitness.domain.ports.cache import AnalysisCache, FeedCache
 from isfitness.domain.ports.clock import Clock
 from isfitness.domain.ports.extractor import ProductExtractor
 from isfitness.domain.ports.hasher import PasswordHasher
@@ -49,6 +49,10 @@ from isfitness.infrastructure.auth.hasher import PasslibPasswordHasher
 from isfitness.infrastructure.auth.token import JoseTokenService
 from isfitness.infrastructure.cache.analysis_cache import RedisAnalysisCache
 from isfitness.infrastructure.cache.feed_cache import RedisFeedCache
+from isfitness.infrastructure.cache.ingredient_cache import (
+    CachedIngredientRepository,
+    IngredientTableCache,
+)
 from isfitness.infrastructure.config import Settings, get_settings
 from isfitness.infrastructure.persistence.engine import get_session_factory
 from isfitness.infrastructure.persistence.repositories import (
@@ -100,8 +104,22 @@ def get_product_repo(db: AsyncSession = Depends(get_db)) -> ProductRepository:
     return SqlAlchemyProductRepository(db)
 
 
-def get_ingredient_repo(db: AsyncSession = Depends(get_db)) -> IngredientRepository:
-    return SqlAlchemyIngredientRepository(db)
+@lru_cache
+def _get_ingredient_table_cache_singleton() -> IngredientTableCache:
+    # Cache corta de la tabla de ingredientes (dataset cuasi-estático): un
+    # SELECT por análisis nuevo en vez de uno por request.
+    return IngredientTableCache()
+
+
+def get_ingredient_table_cache() -> IngredientTableCache:
+    return _get_ingredient_table_cache_singleton()
+
+
+def get_ingredient_repo(
+    db: AsyncSession = Depends(get_db),
+    cache: IngredientTableCache = Depends(get_ingredient_table_cache),
+) -> IngredientRepository:
+    return CachedIngredientRepository(SqlAlchemyIngredientRepository(db), cache)
 
 
 @lru_cache
@@ -135,7 +153,9 @@ def get_extractor() -> ProductExtractor:
     return _get_extractor_singleton()
 
 
-def _build_minio_storage(settings: Settings) -> MinioStorage:
+@lru_cache
+def _get_minio_storage_singleton() -> MinioStorage:
+    settings = get_settings()
     endpoint = settings.s3_endpoint
     host = endpoint.split("://", 1)[-1]
     return MinioStorage(
@@ -147,14 +167,12 @@ def _build_minio_storage(settings: Settings) -> MinioStorage:
     )
 
 
-def get_storage(settings: Settings = Depends(get_settings_dep)) -> ImageStorage:
-    return _build_minio_storage(settings)
+def get_storage() -> ImageStorage:
+    return _get_minio_storage_singleton()
 
 
-def get_post_image_storage(
-    settings: Settings = Depends(get_settings_dep),
-) -> PostImageStorage:
-    return _build_minio_storage(settings)
+def get_post_image_storage() -> PostImageStorage:
+    return _get_minio_storage_singleton()
 
 
 def get_hasher() -> PasswordHasher:
@@ -187,8 +205,8 @@ def get_token_user_id(
 async def get_current_user(
     user_id: str = Depends(get_token_user_id),
     users: UserRepository = Depends(get_user_repo),
-) -> User:
-    user = await users.get_by_id(user_id)
+) -> UserRef:
+    user = await users.get_ref_by_id(user_id)
     if user is None:
         raise UnauthorizedError("Token inválido o expirado")
     return user
@@ -237,7 +255,7 @@ def get_get_post(
 
 def get_delete_post(
     posts: PostRepository = Depends(get_post_repo),
-    feed_cache: RedisFeedCache = Depends(get_feed_cache),
+    feed_cache: FeedCache = Depends(get_feed_cache),
 ) -> DeletePost:
     return DeletePost(posts, feed_cache)
 
@@ -248,7 +266,7 @@ def get_get_feed(
     comments: CommentRepository = Depends(get_comment_repo),
     likes: LikeRepository = Depends(get_like_repo),
     products: ProductRepository = Depends(get_product_repo),
-    feed_cache: RedisFeedCache = Depends(get_feed_cache),
+    feed_cache: FeedCache = Depends(get_feed_cache),
 ) -> GetFeed:
     return GetFeed(posts, users, comments, likes, products, feed_cache)
 
@@ -264,24 +282,27 @@ def get_list_comments(
 def get_create_comment(
     posts: PostRepository = Depends(get_post_repo),
     comments: CommentRepository = Depends(get_comment_repo),
+    feed_cache: FeedCache = Depends(get_feed_cache),
     clock: Clock = Depends(get_clock),
 ) -> CreateComment:
-    return CreateComment(posts, comments, clock)
+    return CreateComment(posts, comments, feed_cache, clock)
 
 
 def get_like_post(
     posts: PostRepository = Depends(get_post_repo),
     likes: LikeRepository = Depends(get_like_repo),
+    feed_cache: FeedCache = Depends(get_feed_cache),
     clock: Clock = Depends(get_clock),
 ) -> LikePost:
-    return LikePost(posts, likes, clock)
+    return LikePost(posts, likes, feed_cache, clock)
 
 
 def get_unlike_post(
     posts: PostRepository = Depends(get_post_repo),
     likes: LikeRepository = Depends(get_like_repo),
+    feed_cache: FeedCache = Depends(get_feed_cache),
 ) -> UnlikePost:
-    return UnlikePost(posts, likes)
+    return UnlikePost(posts, likes, feed_cache)
 
 
 def get_score_product(

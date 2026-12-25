@@ -7,12 +7,11 @@ from isfitness.application.dtos import AuthResult
 from isfitness.application.use_cases.get_me import GetMe
 from isfitness.application.use_cases.login_user import LoginUser
 from isfitness.application.use_cases.register_user import RegisterUser
-from isfitness.domain.entities.user import User
 from isfitness.presentation.dependencies import (
-    get_current_user,
     get_get_me,
     get_login_user,
     get_register_user,
+    get_token_user_id,
 )
 from isfitness.presentation.schemas.auth import (
     AuthResponse,
@@ -60,10 +59,10 @@ async def login(
 
 @router.get("/me", response_model=MeResponse)
 async def me(
-    current_user: User = Depends(get_current_user),
+    user_id: str = Depends(get_token_user_id),
     get_me: GetMe = Depends(get_get_me),
 ) -> MeResponse:
-    user = await get_me.execute(current_user.id)
+    user = await get_me.execute(user_id)
     return MeResponse(
         user=UserSchema(
             id=user.id,

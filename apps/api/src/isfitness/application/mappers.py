@@ -15,7 +15,7 @@ from isfitness.application.dtos import (
 from isfitness.domain.entities.comment import Comment
 from isfitness.domain.entities.post import Post
 from isfitness.domain.entities.product import Product
-from isfitness.domain.entities.user import User
+from isfitness.domain.entities.user import User, UserRef
 
 
 def product_ref(product: Product | None) -> ProductRefDTO | None:
@@ -70,7 +70,7 @@ def build_analysis_dto(product: Product, *, cached: bool) -> AnalysisDTO:
 
 def build_post_dto(
     post: Post,
-    author: User | None,
+    author: User | UserRef | None,
     product: Product | None,
     comments_count: int,
     likes_count: int,
@@ -89,7 +89,7 @@ def build_post_dto(
     )
 
 
-def build_comment_dto(comment: Comment, author: User | None) -> CommentDTO:
+def build_comment_dto(comment: Comment, author: User | UserRef | None) -> CommentDTO:
     return CommentDTO(
         id=comment.id,
         post_id=comment.post_id,

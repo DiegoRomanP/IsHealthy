@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me"
     access_token_expire_days: int = 7
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8081"]
+    # Solo activar detrás de un proxy inverso confiable que fije/limpie
+    # X-Forwarded-For; si es False se usa la IP del socket peer.
+    trust_x_forwarded_for: bool = False
 
     # Gemini Vision (vacío → FakeGeminiExtractor determinista, sin red).
     gemini_api_key: str = ""

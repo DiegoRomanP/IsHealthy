@@ -4,27 +4,11 @@ import { useMutation } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/backend';
 import { compressToWebP } from '../../lib/image';
+import { NUTRITION_ROWS } from '../../lib/nutrition';
 import { classificationLabels, classificationTones, harmTone } from '../../lib/score';
 import { Button, Card, ScoreGauge, Spinner } from '../../components/ui';
-import type { Nutrition, ProductRef } from '../../services/schemas';
+import type { ProductRef } from '../../services/schemas';
 import CameraCapture from './CameraCapture';
-
-interface NutritionRow {
-  key: keyof Nutrition;
-  label: string;
-  unit: string;
-}
-
-const NUTRITION_ROWS: NutritionRow[] = [
-  { key: 'serving_size', label: 'Porción', unit: '' },
-  { key: 'calories_kcal', label: 'Calorías', unit: 'kcal' },
-  { key: 'sugars_g', label: 'Azúcares', unit: 'g' },
-  { key: 'added_sugars_g', label: 'Azúcares añadidos', unit: 'g' },
-  { key: 'sodium_mg', label: 'Sodio', unit: 'mg' },
-  { key: 'saturated_fat_g', label: 'Grasa saturada', unit: 'g' },
-  { key: 'fiber_g', label: 'Fibra', unit: 'g' },
-  { key: 'protein_g', label: 'Proteína', unit: 'g' },
-];
 
 /**
  * Analizar producto: foto (archivo o cámara) → POST /analysis →
@@ -156,7 +140,10 @@ export default function AnalyzePage(): JSX.Element {
                 {classificationLabels[result.classification]}
               </span>
               <h2 className="analyze-result__product">
-                {result.product.name} <span className="muted">· {result.product.brand}</span>
+                {result.product.name}
+                {result.product.brand !== null ? (
+                  <span className="muted"> · {result.product.brand}</span>
+                ) : null}
               </h2>
               {analysis.data?.cached ? <span className="cached-pill">⚡ resultado en caché</span> : null}
               <div className="analyze-actions">
@@ -172,26 +159,37 @@ export default function AnalyzePage(): JSX.Element {
 
           <section className="analyze-section" aria-label="Ingredientes a vigilar">
             <h3>Ingredientes a vigilar</h3>
-            {result.ingredients.filter((ingredient) => ingredient.matched).length === 0 ? (
-              <p className="muted">Ningún ingrediente de la lista de vigilancia coincide. Bien señal.</p>
+            {result.ingredients.length === 0 ? (
+              <p className="muted">La etiqueta no declara ingredientes.</p>
             ) : (
-              <ul className="ingredient-list">
-                {result.ingredients.map((ingredient) => (
-                  <li key={ingredient.name} className="ingredient">
-                    <span className="ingredient__name">{ingredient.name}</span>
-                    {ingredient.matched && ingredient.harm_score !== null ? (
-                      <span className={`ingredient__badge ingredient__badge--${harmTone(ingredient.harm_score)}`}>
-                        {ingredient.category ?? 'a vigilar'}
-                      </span>
-                    ) : (
-                      <span className="ingredient__badge ingredient__badge--none">sin datos</span>
-                    )}
-                    {ingredient.matched && ingredient.description !== null ? (
-                      <p className="ingredient__description">{ingredient.description}</p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+              <>
+                {result.ingredients.every((ingredient) => !ingredient.matched) ? (
+                  <p className="muted">
+                    Ningún ingrediente coincide con la lista de vigilancia. Buena señal.
+                  </p>
+                ) : null}
+                <ul className="ingredient-list">
+                  {result.ingredients.map((ingredient, index) => (
+                    <li key={`${ingredient.name}-${index}`} className="ingredient">
+                      <span className="ingredient__name">{ingredient.name}</span>
+                      {ingredient.matched ? (
+                        <span
+                          className={`ingredient__badge ingredient__badge--${
+                            ingredient.harm_score !== null ? harmTone(ingredient.harm_score) : 'warn'
+                          }`}
+                        >
+                          {ingredient.category ?? 'a vigilar'}
+                        </span>
+                      ) : (
+                        <span className="ingredient__badge ingredient__badge--none">no vigilado</span>
+                      )}
+                      {ingredient.matched && ingredient.description !== null ? (
+                        <p className="ingredient__description">{ingredient.description}</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </section>
 
@@ -215,8 +213,8 @@ export default function AnalyzePage(): JSX.Element {
             <section className="analyze-section" aria-label="Avisos">
               <h3>⚠️ Avisos</h3>
               <ul className="warning-list">
-                {result.warnings.map((warning) => (
-                  <li key={`${warning.type}-${warning.code}`} className="warning-list__item">
+                {result.warnings.map((warning, index) => (
+                  <li key={`${warning.type}-${warning.code}-${index}`} className="warning-list__item">
                     {warning.message}
                   </li>
                 ))}

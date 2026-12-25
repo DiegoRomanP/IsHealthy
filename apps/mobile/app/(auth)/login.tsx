@@ -5,8 +5,11 @@ import { useAuth } from '../../src/hooks/useAuth';
 import { api } from '../../src/services/api';
 
 const loginFormSchema = z.object({
-  email: z.string().min(1, 'Ingresa tu email').email('Email inválido'),
-  password: z.string().min(1, 'Ingresa tu contraseña'),
+  email: z.string().min(1, 'Ingresa tu email').email('Email inválido').max(254, 'Email demasiado largo'),
+  password: z
+    .string()
+    .min(8, 'La contraseña debe tener al menos 8 caracteres')
+    .max(128, 'La contraseña no puede superar 128 caracteres'),
 });
 
 export default function LoginPage(): JSX.Element {

@@ -1,6 +1,6 @@
 import { z, type ZodType } from 'zod';
 import { ApiError, type ApiBackend, type ListParams, type SearchParams } from './backend';
-import { getToken } from './token';
+import { clearToken, getToken } from './token';
 import { mockBackend, getMockImageUrl } from './mock';
 import {
   analysisResponseSchema,
@@ -45,6 +45,20 @@ interface RequestOptions {
   formData?: FormData;
 }
 
+/**
+ * Interceptor global de 401: limpia la sesión y redirige a /login una sola vez.
+ * Excluye login/register (un 401 ahí son credenciales incorrectas) y evita
+ * redirigir si ya estamos en /login (sin bucles).
+ */
+function handleUnauthorized(path: string): void {
+  if (path === '/auth/login' || path === '/auth/register') return;
+  if (getToken() === null) return;
+  clearToken();
+  if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+    window.location.assign('/login');
+  }
+}
+
 function extractError(body: unknown, status: number): ApiError {
   if (
     typeof body === 'object' &&
@@ -75,6 +89,7 @@ async function request<T>(path: string, schema: ZodType<T>, init: RequestOptions
     throw new ApiError(0, 'NETWORK_ERROR', 'No se pudo conectar con el servidor');
   }
 
+  // 204 No Content (DELETE post/like): sin cuerpo que parsear.
   if (response.status === 204) {
     return undefined as T;
   }
@@ -90,6 +105,9 @@ async function request<T>(path: string, schema: ZodType<T>, init: RequestOptions
   }
 
   if (!response.ok) {
+    if (response.status === 401) {
+      handleUnauthorized(path);
+    }
     throw extractError(body, response.status);
   }
 

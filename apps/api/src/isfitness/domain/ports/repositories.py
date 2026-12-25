@@ -14,13 +14,15 @@ from isfitness.domain.entities.ingredient import Ingredient
 from isfitness.domain.entities.like import Like
 from isfitness.domain.entities.post import Post
 from isfitness.domain.entities.product import Product
-from isfitness.domain.entities.user import User
+from isfitness.domain.entities.user import User, UserRef
 
 CursorKey = tuple[datetime, str]
 
 
 class UserRepository(Protocol):
     async def get_by_id(self, user_id: str) -> User | None: ...
+
+    async def get_ref_by_id(self, user_id: str) -> UserRef | None: ...
 
     async def get_by_ids(self, user_ids: list[str]) -> dict[str, User]: ...
 

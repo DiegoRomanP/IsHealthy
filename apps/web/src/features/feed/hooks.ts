@@ -4,6 +4,7 @@ import {
   useMutation,
   useQueryClient,
   type InfiniteData,
+  type QueryKey,
 } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import type { FeedResponse, LikeResponse, Post, PostResponse } from '../../services/schemas';
@@ -85,17 +86,23 @@ function writeLikeState(
 }
 
 /**
- * Like/unlike con optimistic update (feed + detalle) y rollback en error.
- * Idempotente en el backend: un 409/422 se resuelve con la invalidación final.
+ * Like/unlike con optimistic update (feed + detalle) y rollback por post en error.
+ * Cada post tiene su propia instancia de hook/mutación (postId en mutationKey),
+ * de modo que likes concurrentes en posts distintos no comparten estado pending
+ * ni se pisan entre sí. Al confirmar se escribe la respuesta autoritativa y al
+ * terminar se invalida ['feed'] para reconciliar con el servidor.
  */
-export function useLikeToggle() {
+export function useLikeToggle(postId?: string) {
   const queryClient = useQueryClient();
 
   const mutation = useMutation<LikeResponse | void, Error, LikeToggleVariables, LikeToggleContext>({
+    mutationKey: ['like', postId ?? '*'],
     mutationFn: ({ postId, like }) => (like ? api.likePost(postId) : api.unlikePost(postId)),
     onMutate: async ({ postId, like }) => {
-      await queryClient.cancelQueries({ queryKey: ['feed'] });
-      await queryClient.cancelQueries({ queryKey: ['post', postId] });
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: ['post', postId] }),
+        queryClient.cancelQueries({ queryKey: ['feed'] }),
+      ]);
       const prev = readLikeState(queryClient, postId);
       const next: LikeState =
         prev === null
@@ -112,9 +119,16 @@ export function useLikeToggle() {
         writeLikeState(queryClient, postId, context.prev);
       }
     },
-    onSettled: (_data, _error, { postId }) => {
+    onSuccess: (data, { postId }) => {
+      if (data !== undefined) {
+        writeLikeState(queryClient, postId, {
+          liked_by_me: data.liked_by_me,
+          likes_count: data.likes_count,
+        });
+      }
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['feed'] });
-      void queryClient.invalidateQueries({ queryKey: ['post', postId] });
     },
   });
 
@@ -128,4 +142,50 @@ export function useLikeToggle() {
   const pendingPostId = mutation.isPending ? mutation.variables?.postId ?? null : null;
 
   return { toggleLike, pendingPostId };
+}
+
+interface DeletePostContext {
+  previous: Array<[QueryKey, InfiniteData<FeedResponse, string | null> | undefined]>;
+}
+
+/** Borra un post propio con actualización optimista del feed y rollback en error. */
+export function useDeletePost() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, string, DeletePostContext>({
+    mutationKey: ['deletePost'],
+    mutationFn: (postId) => api.deletePost(postId),
+    onMutate: async (postId) => {
+      await queryClient.cancelQueries({ queryKey: ['feed'] });
+      const previous = queryClient.getQueriesData<InfiniteData<FeedResponse, string | null>>({
+        queryKey: ['feed'],
+      });
+      queryClient.setQueriesData<InfiniteData<FeedResponse, string | null>>(
+        { queryKey: ['feed'] },
+        (data) =>
+          data === undefined
+            ? data
+            : {
+                ...data,
+                pages: data.pages.map((page) => ({
+                  ...page,
+                  posts: page.posts.filter((post) => post.id !== postId),
+                })),
+              },
+      );
+      return { previous };
+    },
+    onError: (_error, _postId, context) => {
+      if (context === undefined) return;
+      for (const [queryKey, data] of context.previous) {
+        queryClient.setQueryData(queryKey, data);
+      }
+    },
+    onSettled: (_data, error, postId) => {
+      if (error === null) {
+        queryClient.removeQueries({ queryKey: ['post', postId] });
+        void queryClient.invalidateQueries({ queryKey: ['feed'] });
+      }
+    },
+  });
 }

@@ -192,7 +192,7 @@ Errores (ambos): `401` · `404` (el post no existe).
 ## 9. Analysis
 
 ### POST /api/v1/analysis
-`multipart/form-data` con campo requerido `image` (jpeg/png/webp, máx 8 MB). La foto ya llega comprimida a WebP por el cliente (ver `docs/architecture.md` §6).
+`multipart/form-data` con campo requerido `image` (jpeg/png/webp, máx 8 MB). La foto ya llega comprimida a WebP por el cliente (ver `.docs/architecture/overview.md` §6).
 Semántica del código de estado (la respuesta SIEMPRE incluye el análisis):
 - **`202`** — huella de producto nueva: se ejecutó extracción + scoring ahora (`"cached": false`).
 - **`200`** — cache hit por huella de producto en Redis (`"cached": true`), sin re-puntuar.
@@ -236,7 +236,7 @@ Response `202`/`200`:
 Notas de shape:
 - `ingredients[]`: lista tal como aparece en el envase, en orden; `matched=true` si existe en la BD de ingredientes (contribuye al score); `matched=false` no contribuye.
 - `nutrition` es **por porción** (si el envase solo declara por 100 g, la extracción normaliza usando el tamaño de porción).
-- `score` ∈ 0..100 (entero), `classification` ∈ `saludable | moderado | no_saludable`, `warnings[]` reglas de `docs/scoring.md` §6.
+- `score` ∈ 0..100 (entero), `classification` ∈ `saludable | moderado | no_saludable`, `warnings[]` reglas de `.docs/backend/scoring.md` §6.
 - `product.id` es el id canónico deduplicado por huella — se usa en `POST /posts {product_id}` para publicarlo al feed (opcional).
 Errores: `400 VALIDATION_ERROR` (falta campo image) · `401` · `413 PAYLOAD_TOO_LARGE` · `415 UNSUPPORTED_MEDIA_TYPE` · `422 EXTRACTION_FAILED` · `429 RATE_LIMITED` (10 análisis/hora por usuario).
 

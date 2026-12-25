@@ -118,18 +118,18 @@ def list_comments(posts, comments, users) -> ListComments:
 
 
 @pytest.fixture
-def create_comment(posts, comments, clock) -> CreateComment:
-    return CreateComment(posts, comments, clock)
+def create_comment(posts, comments, feed_cache, clock) -> CreateComment:
+    return CreateComment(posts, comments, feed_cache, clock)
 
 
 @pytest.fixture
-def like_post(posts, likes, clock) -> LikePost:
-    return LikePost(posts, likes, clock)
+def like_post(posts, likes, feed_cache, clock) -> LikePost:
+    return LikePost(posts, likes, feed_cache, clock)
 
 
 @pytest.fixture
-def unlike_post(posts, likes) -> UnlikePost:
-    return UnlikePost(posts, likes)
+def unlike_post(posts, likes, feed_cache) -> UnlikePost:
+    return UnlikePost(posts, likes, feed_cache)
 
 
 def make_user(email: str = "ana@ejemplo.com", username: str = "ana_fit") -> User:

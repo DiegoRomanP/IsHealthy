@@ -5,10 +5,9 @@ from fastapi import APIRouter, Depends, status
 
 from isfitness.application.use_cases.like_post import LikePost
 from isfitness.application.use_cases.unlike_post import UnlikePost
-from isfitness.domain.entities.user import User
 from isfitness.presentation.dependencies import (
-    get_current_user,
     get_like_post,
+    get_token_user_id,
     get_unlike_post,
 )
 from isfitness.presentation.schemas.posts import LikeResponse
@@ -22,11 +21,11 @@ router = APIRouter(tags=["likes"])
 )
 async def like_post(
     post_id: str,
-    current_user: User = Depends(get_current_user),
+    user_id: str = Depends(get_token_user_id),
     like_post_use_case: LikePost = Depends(get_like_post),
 ) -> LikeResponse:
     result = await like_post_use_case.execute(
-        user_id=current_user.id, post_id=post_id
+        user_id=user_id, post_id=post_id
     )
     return LikeResponse(
         post_id=result.post_id,
@@ -40,9 +39,9 @@ async def like_post(
 )
 async def unlike_post(
     post_id: str,
-    current_user: User = Depends(get_current_user),
+    user_id: str = Depends(get_token_user_id),
     unlike_post_use_case: UnlikePost = Depends(get_unlike_post),
 ) -> None:
     await unlike_post_use_case.execute(
-        user_id=current_user.id, post_id=post_id
+        user_id=user_id, post_id=post_id
     )

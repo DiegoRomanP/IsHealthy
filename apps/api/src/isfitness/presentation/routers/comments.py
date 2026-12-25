@@ -5,11 +5,12 @@ from fastapi import APIRouter, Depends, Query, status
 
 from isfitness.application.use_cases.create_comment import CreateComment
 from isfitness.application.use_cases.list_comments import ListComments
-from isfitness.domain.entities.user import User
+from isfitness.domain.entities.user import UserRef
 from isfitness.presentation.dependencies import (
     get_create_comment,
     get_current_user,
     get_list_comments,
+    get_token_user_id,
 )
 from isfitness.presentation.mappers import comment_to_schema
 from isfitness.presentation.schemas.comments import (
@@ -26,7 +27,7 @@ async def list_comments(
     post_id: str,
     cursor: str | None = None,
     limit: int = Query(default=20, ge=1, le=50),
-    current_user: User = Depends(get_current_user),
+    _user_id: str = Depends(get_token_user_id),
     list_comments_use_case: ListComments = Depends(get_list_comments),
 ) -> CommentsResponse:
     page = await list_comments_use_case.execute(
@@ -46,7 +47,7 @@ async def list_comments(
 async def create_comment(
     post_id: str,
     payload: CreateCommentRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: UserRef = Depends(get_current_user),
     create_comment_use_case: CreateComment = Depends(get_create_comment),
 ) -> CommentResponse:
     dto = await create_comment_use_case.execute(

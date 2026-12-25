@@ -3,12 +3,17 @@
 Sin create_all: el esquema se gestiona con Alembic (`alembic upgrade head`).
 Etapa 6: GZip de respuestas y rate limiting con Redis (fail-open).
 """
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
+from isfitness.infrastructure.cache.redis_client import get_redis_client
 from isfitness.infrastructure.config import get_settings
 from isfitness.infrastructure.rate_limit import RateLimitMiddleware
+from isfitness.presentation.dependencies import get_extractor
 from isfitness.presentation.errors import register_exception_handlers
 from isfitness.presentation.routers import (
     analysis,
@@ -21,28 +26,43 @@ from isfitness.presentation.routers import (
     products,
 )
 
-app = FastAPI(title="IsFitNess API")
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    yield
+    # El extractor puede mantener un pool httpx abierto (GeminiVisionClient);
+    # se cierra al apagar la API. FakeGeminiExtractor no tiene aclose.
+    aclose = getattr(get_extractor(), "aclose", None)
+    if callable(aclose):
+        await aclose()
+
+
+app = FastAPI(title="IsFitNess API", lifespan=lifespan)
 
 register_exception_handlers(app)
 
+# El orden de add_middleware es inverso al de ejecución: la primera capa
+# añadida es la más interna y la última la más externa.
+# RateLimit va dentro de CORS para que los 429 reciban cabeceras CORS y
+# el navegador no los convierta en error de red.
+_settings = get_settings()
 app.add_middleware(
-    CORSMiddleware,
-    allow_origins=get_settings().cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    RateLimitMiddleware,
+    redis_client=get_redis_client(_settings.redis_url),
+    jwt_secret=_settings.jwt_secret,
+    trust_x_forwarded_for=_settings.trust_x_forwarded_for,
 )
 
 # Compresión gzip nivel 6 (balance CPU/tamaño) para respuestas >= 1 KB
 # (feeds y listados de productos son los payloads JSON más grandes).
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 
-# Última añadida = capa más externa: el rate limit corre antes de todo.
-_settings = get_settings()
+# Capa más externa: CORS debe envolver también errores de rate limit.
 app.add_middleware(
-    RateLimitMiddleware,
-    redis_url=_settings.redis_url,
-    jwt_secret=_settings.jwt_secret,
+    CORSMiddleware,
+    allow_origins=_settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 app.include_router(auth.router, prefix="/api/v1")

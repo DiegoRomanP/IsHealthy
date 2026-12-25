@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Link } from 'expo-router';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Link, router } from 'expo-router';
 import { Image } from 'expo-image';
 import { Avatar } from '../../components/ui/Avatar';
 import { ScoreBadge } from '../../components/ui/ScoreBadge';
@@ -18,10 +18,29 @@ interface PostCardProps {
   post: Post;
   onToggleLike: (post: Post) => void;
   likePending?: boolean;
+  /** Presente solo en posts propios: pide confirmación antes de borrar. */
+  onDelete?: () => void;
+  deletePending?: boolean;
 }
 
-export function PostCard({ post, onToggleLike, likePending = false }: PostCardProps): JSX.Element {
+export function PostCard({
+  post,
+  onToggleLike,
+  likePending = false,
+  onDelete,
+  deletePending = false,
+}: PostCardProps): JSX.Element {
   const imageSrc = post.image_id !== null ? imageUrl(post.image_id) : null;
+  const product = post.product;
+
+  const confirmDelete = (): void => {
+    if (onDelete === undefined) return;
+    Alert.alert('Eliminar publicación', 'Esta acción no se puede deshacer.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Eliminar', style: 'destructive', onPress: onDelete },
+    ]);
+  };
+
   return (
     <View style={styles.card}>
       <View style={styles.header}>
@@ -30,6 +49,17 @@ export function PostCard({ post, onToggleLike, likePending = false }: PostCardPr
           <Text style={styles.username}>{post.user.username}</Text>
           <Text style={styles.time}>{timeAgo(post.created_at)}</Text>
         </View>
+        {onDelete !== undefined ? (
+          <Pressable
+            onPress={confirmDelete}
+            disabled={deletePending}
+            accessibilityRole="button"
+            accessibilityLabel="Eliminar publicación"
+            style={({ pressed }) => [(deletePending || pressed) && { opacity: 0.6 }]}
+          >
+            <Text style={styles.deleteText}>{deletePending ? 'Eliminando…' : 'Eliminar'}</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       {post.content !== null && post.content !== '' ? <Text style={styles.content}>{post.content}</Text> : null}
@@ -38,18 +68,25 @@ export function PostCard({ post, onToggleLike, likePending = false }: PostCardPr
         <Image source={{ uri: imageSrc }} style={styles.image} contentFit="cover" recyclingKey={post.image_id ?? undefined} />
       ) : null}
 
-      {post.product !== null ? (
-        <View style={styles.productChip}>
+      {product !== null ? (
+        <Pressable
+          onPress={() => router.push(`/product/${product.id}`)}
+          accessibilityRole="button"
+          accessibilityLabel={`Ver producto ${product.name}`}
+          style={({ pressed }) => [styles.productChip, pressed && { opacity: 0.7 }]}
+        >
           <View style={styles.productChipText}>
-            <Text style={styles.productName}>{post.product.name}</Text>
-            <Text style={styles.productBrand}>{post.product.brand}</Text>
+            <Text style={styles.productName}>{product.name}</Text>
+            {product.brand !== null ? <Text style={styles.productBrand}>{product.brand}</Text> : null}
           </View>
-          <ScoreBadge
-            score={post.product.score}
-            classification={classificationLabels[post.product.classification]}
-            size="sm"
-          />
-        </View>
+          {product.score !== null ? (
+            <ScoreBadge
+              score={product.score}
+              classification={product.classification !== null ? classificationLabels[product.classification] : undefined}
+              size="sm"
+            />
+          ) : null}
+        </Pressable>
       ) : null}
 
       <View style={styles.footer}>
@@ -83,7 +120,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  headerText: { gap: 1 },
+  headerText: { gap: 1, flex: 1 },
+  deleteText: { fontSize: 13, color: colors.bad, fontWeight: '600' },
   username: { fontWeight: '700', fontSize: 15, color: colors.text },
   time: { fontSize: 12, color: colors.textMuted },
   content: { fontSize: 15, color: colors.text, lineHeight: 21 },

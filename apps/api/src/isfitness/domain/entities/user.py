@@ -12,3 +12,11 @@ class User:
     username: str
     password_hash: str
     created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class UserRef:
+    """Referencia ligera para mutaciones que solo necesitan id y username."""
+
+    id: str
+    username: str

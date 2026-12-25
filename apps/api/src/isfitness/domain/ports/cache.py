@@ -1,8 +1,13 @@
-"""Puerto FeedCache — cache-aside del feed (Redis en producción).
+"""Puertos de cache (Redis en producción; adaptadores fake en tests).
 
-El contrato es deliberadamente opaco en bytes para que el dominio no
-dependa de los DTOs de application: el caso de uso serializa la página.
-La invalidación es un bump de versión de clave (`invalidate`).
+`FeedCache` es deliberadamente opaco en bytes para que el dominio no dependa
+de los DTOs de application: el caso de uso serializa la página y la
+invalidación es un bump de versión de clave (`invalidate`).
+
+`AnalysisCache` mantiene dos mapas con degradación silenciosa:
+- fingerprint de la tabla de ingredientes → id de producto ...
+- y el análisis completo serializado por huella de producto. El caso de uso
+  serializa/deserializa el DTO; el puerto no conoce clases de application.
 """
 from __future__ import annotations
 
@@ -22,13 +27,24 @@ class FeedCache(Protocol):
 
 
 class AnalysisCache(Protocol):
-    """Cache de análisis: huella de imagen → id de producto.
+    """Cache de análisis de dos niveles.
 
-    Evita re-extraer (y re-puntuar) una foto ya analizada: el hit devuelve
-    el producto almacenado sin llamar al extractor. Degradación silenciosa
-    en la implementación Redis: sin Redis, cada op es no-op/None.
+    - `analysis:image:{sha256_imagen}` → fingerprint: evita re-extraer una
+      foto exacta.
+    - `analysis:{fingerprint}` → payload JSON del análisis: evita consultar
+      y actualizar PostgreSQL en cache hits.
+
+    Sin Redis, get → None y set → no-op.
     """
 
-    async def get_product_id(self, image_hash: str) -> str | None: ...
+    async def get_fingerprint(self, image_hash: str) -> str | None: ...
 
-    async def set_product_id(self, image_hash: str, product_id: str, ttl_seconds: int) -> None: ...
+    async def set_fingerprint(
+        self, image_hash: str, fingerprint: str, ttl_seconds: int
+    ) -> None: ...
+
+    async def get_analysis(self, fingerprint: str) -> bytes | None: ...
+
+    async def set_analysis(
+        self, fingerprint: str, payload: bytes, ttl_seconds: int
+    ) -> None: ...

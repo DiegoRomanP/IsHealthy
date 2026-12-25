@@ -5,6 +5,7 @@ desempate harm DESC → name ASC, sin match → matched=False sin penalización.
 """
 from __future__ import annotations
 
+from isfitness.domain.entities.ingredient import Ingredient
 from isfitness.domain.scoring.matching import (
     match_ingredients,
     match_one,
@@ -56,6 +57,11 @@ def test_sin_match_devuelve_none():
     assert match_one("lentejas", make_table()) is None
 
 
+def test_fructosa_no_matchea_jarabe_de_maiz_alta_fructosa():
+    # La fructosa es un monosacárido, no HFCS; el alias se retiró (0005).
+    assert match_one("fructosa", make_table()) is None
+
+
 def test_match_ingredients_preserva_texto_original():
     matches = match_ingredients(
         ("leche descremada", "Azúcar", "HFCS!"), make_table()
@@ -66,3 +72,34 @@ def test_match_ingredients_preserva_texto_original():
     assert matches[1].category == "nutriente"
     assert matches[2].name == "jarabe de maiz alta fructosa"
     assert matches[2].harm_score == 85
+
+
+def test_precedencia_estricta_exacto_gana_a_tokens_aunque_menor_harm():
+    # El texto es exactamente "jarabe de maiz" (Nivel 1, harm 10) y también
+    # contiene el token "maiz" (Nivel 2, harm 95). Debe ganar el Nivel 1.
+    table = [
+        Ingredient(id="a", name="jarabe de maiz", harm_score=10),
+        Ingredient(id="b", name="maiz", harm_score=95),
+    ]
+    row = match_one("jarabe de maiz", table)
+    assert row is not None and row.name == "jarabe de maiz"
+
+
+def test_precedencia_estricta_alias_exacto_gana_a_tokens():
+    table = [
+        Ingredient(id="a", name="azucar", aliases=("sacarosa",), harm_score=20),
+        Ingredient(id="b", name="sacarosa comun", harm_score=80),
+    ]
+    # "sacarosa" es alias exacto (Nivel 1) de `azucar`; además es token
+    # contiguo del alias? de `sacarosa comun` no, pero validamos el exacto.
+    row = match_one("sacarosa", table)
+    assert row is not None and row.name == "azucar"
+
+
+def test_tokens_contiguos_no_cruzan_orden():
+    table = [
+        Ingredient(id="a", name="maiz jarabe", harm_score=80),
+        Ingredient(id="b", name="maiz", harm_score=10),
+    ]
+    row = match_one("jarabe de maiz", table)
+    assert row is not None and row.name == "maiz"

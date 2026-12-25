@@ -9,6 +9,10 @@ Ventana fija de 1 hora (`epoch // 3600`) con INCR + EXPIRE en Redis.
 Degradación (fail-open): si Redis no responde, la petición pasa y se
 registra un warning — el limitador caído no debe tumbar la API.
 
+Implementación ASGI pura (sin BaseHTTPMiddleware) para no bufferizar
+cuerpos multipart y mantener el streaming. Se registra por dentro de
+CORSMiddleware: así las respuestas 429 llevan cabeceras CORS.
+
 Respuesta 429 con el shape estándar `{detail, code:"RATE_LIMITED"}` y
 cabecera `Retry-After` (segundos hasta el reinicio de la ventana).
 """
@@ -20,9 +24,10 @@ import time
 import redis.asyncio as aioredis
 from jose import JWTError
 from jose import jwt as jose_jwt
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
 from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from isfitness.infrastructure.cache.redis_client import get_redis_client
 
 logger = logging.getLogger("isfitness.rate_limit")
 
@@ -32,36 +37,75 @@ _AUTH_LIMIT_PER_HOUR = 30  # docs/api.md: register+login 30/hora por IP
 _AUTH_PATHS = frozenset({"/api/v1/auth/register", "/api/v1/auth/login"})
 
 
-class RateLimitMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, redis_url: str, jwt_secret: str) -> None:  # type: ignore[no-untyped-def]
-        super().__init__(app)
-        self._redis = aioredis.from_url(redis_url, decode_responses=False)
-        self._jwt_secret = jwt_secret
+def _header(scope: Scope, name: bytes) -> str | None:
+    for key, value in scope.get("headers", ()):
+        if key.lower() == name:
+            return value.decode("latin-1")
+    return None
 
-    async def dispatch(self, request: Request, call_next):  # type: ignore[no-untyped-def]
-        path = request.url.path
-        method = request.method
+
+class RateLimitMiddleware:
+    def __init__(
+        self,
+        app: ASGIApp,
+        redis_url: str | None = None,
+        jwt_secret: str = "",
+        trust_x_forwarded_for: bool = False,
+        *,
+        redis_client: aioredis.Redis | None = None,
+    ) -> None:
+        self.app = app
+        if redis_client is None:
+            if redis_url is None:
+                raise ValueError("RateLimitMiddleware requiere redis_url o redis_client")
+            redis_client = get_redis_client(redis_url)
+        self._redis = redis_client
+        self._jwt_secret = jwt_secret
+        self._trust_x_forwarded_for = trust_x_forwarded_for
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        path = scope.get("path", "")
+        method = scope.get("method", "")
+        limited: JSONResponse | None = None
         if method == "POST" and path == "/api/v1/analysis":
-            identity = self._bearer_user_id(request) or self._client_ip(request)
+            identity = self._bearer_user_id(scope) or self._client_ip(scope)
             allowed = await self._allow("analysis", identity, _ANALYSIS_LIMIT_PER_HOUR)
             if not allowed:
-                return self._limited_response(
+                limited = self._limited_response(
                     "Límite de 10 análisis por hora alcanzado."
                 )
         elif method == "POST" and path in _AUTH_PATHS:
-            identity = self._client_ip(request)
+            identity = self._client_ip(scope)
             allowed = await self._allow("auth", identity, _AUTH_LIMIT_PER_HOUR)
             if not allowed:
-                return self._limited_response(
+                limited = self._limited_response(
                     "Límite de 30 peticiones de autenticación por hora alcanzado."
                 )
-        return await call_next(request)
 
-    def _client_ip(self, request: Request) -> str:
-        return request.client.host if request.client else "unknown"
+        if limited is not None:
+            await limited(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
 
-    def _bearer_user_id(self, request: Request) -> str | None:
-        header = request.headers.get("Authorization", "")
+    def _client_ip(self, scope: Scope) -> str:
+        if self._trust_x_forwarded_for:
+            forwarded = _header(scope, b"x-forwarded-for")
+            if forwarded:
+                # El proxy confiable añade al final la IP del cliente que lo
+                # contactó; los saltos a la izquierda los puede falsificar el
+                # cliente y no son confiables.
+                hops = [part.strip() for part in forwarded.split(",") if part.strip()]
+                if hops:
+                    return hops[-1]
+        client = scope.get("client")
+        return client[0] if client else "unknown"
+
+    def _bearer_user_id(self, scope: Scope) -> str | None:
+        header = _header(scope, b"authorization") or ""
         if not header.startswith("Bearer "):
             return None
         token = header[len("Bearer ") :].strip()

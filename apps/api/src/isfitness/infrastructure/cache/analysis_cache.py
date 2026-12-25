@@ -1,31 +1,67 @@
-"""RedisAnalysisCache — huella de imagen → id de producto (cache de análisis).
+"""RedisAnalysisCache — cache de análisis en Redis con degradación silenciosa.
 
-Mismo patrón de degradación silenciosa que RedisFeedCache: sin Redis,
-get → None (sin cache) y set → no-op. La API sigue funcionando.
+Dos claves por análisis:
+
+- `analysis:image:{sha256_imagen}` → fingerprint: evita re-extraer una foto
+  exacta ya procesada (sin llamar a Gemini).
+- `analysis:{fingerprint}` → JSON de AnalysisDTO: evita el SELECT + UPDATE
+  síncrono en PostgreSQL en hits de la misma huella (TTL 7 días).
+
+Sin Redis, get → None y set → no-op; la API sigue funcionando.
 """
 from __future__ import annotations
 
 import redis.asyncio as aioredis
 
-_KEY_PREFIX = "analysis:image:"
+from isfitness.infrastructure.cache.redis_client import get_redis_client
+
+_IMAGE_PREFIX = "analysis:image:"
+_ANALYSIS_PREFIX = "analysis:"
 
 
 class RedisAnalysisCache:
-    def __init__(self, redis_url: str) -> None:
-        # Lazy: from_url no conecta hasta la primera operación.
-        self._client = aioredis.from_url(redis_url, decode_responses=True)
+    def __init__(
+        self,
+        redis_url: str,
+        *,
+        client: aioredis.Redis | None = None,
+    ) -> None:
+        self._client = client or get_redis_client(redis_url)
 
-    async def get_product_id(self, image_hash: str) -> str | None:
+    async def get_fingerprint(self, image_hash: str) -> str | None:
         try:
-            value = await self._client.get(_KEY_PREFIX + image_hash)
-            return value.decode() if isinstance(value, bytes) else value
+            value = await self._client.get(_IMAGE_PREFIX + image_hash)
         except Exception:
             return None
+        if value is None:
+            return None
+        return value.decode() if isinstance(value, bytes) else str(value)
 
-    async def set_product_id(
-        self, image_hash: str, product_id: str, ttl_seconds: int
+    async def set_fingerprint(
+        self, image_hash: str, fingerprint: str, ttl_seconds: int
     ) -> None:
         try:
-            await self._client.set(_KEY_PREFIX + image_hash, product_id, ex=ttl_seconds)
+            await self._client.set(
+                _IMAGE_PREFIX + image_hash, fingerprint, ex=ttl_seconds
+            )
+        except Exception:
+            pass
+
+    async def get_analysis(self, fingerprint: str) -> bytes | None:
+        try:
+            value = await self._client.get(_ANALYSIS_PREFIX + fingerprint)
+        except Exception:
+            return None
+        if value is None:
+            return None
+        return value if isinstance(value, bytes) else str(value).encode("utf-8")
+
+    async def set_analysis(
+        self, fingerprint: str, payload: bytes, ttl_seconds: int
+    ) -> None:
+        try:
+            await self._client.set(
+                _ANALYSIS_PREFIX + fingerprint, payload, ex=ttl_seconds
+            )
         except Exception:
             pass

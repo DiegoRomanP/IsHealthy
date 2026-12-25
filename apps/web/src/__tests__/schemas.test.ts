@@ -4,6 +4,10 @@ import {
   feedResponseSchema,
   nutritionSchema,
   postSchema,
+  productDetailSchema,
+  productRefSchema,
+  productResponseSchema,
+  productsResponseSchema,
 } from '../services/schemas';
 
 /**
@@ -95,5 +99,49 @@ describe('feedResponseSchema', () => {
     expect(parsed.posts).toHaveLength(2);
     expect(parsed.posts[0].content).toBeNull();
     expect(parsed.posts[1].content).toBe('Mi colación de hoy');
+  });
+});
+
+describe('productos con campos nullables (contrato Pydantic)', () => {
+  const productRef = {
+    id: 'prod_1',
+    name: 'Snack BerryBite',
+    brand: null,
+    score: null,
+    classification: null,
+  };
+
+  const productDetail = {
+    id: 'prod_1',
+    name: 'Snack BerryBite',
+    brand: null,
+    fingerprint: 'sha256:abc',
+    score: null,
+    classification: null,
+    nutrition: null,
+    warnings: [],
+    analysis_count: 0,
+    created_at: '2026-12-17T00:00:00Z',
+  };
+
+  it('ProductRef acepta brand, score y classification null', () => {
+    const parsed = productRefSchema.parse(productRef);
+    expect(parsed.brand).toBeNull();
+    expect(parsed.score).toBeNull();
+    expect(parsed.classification).toBeNull();
+  });
+
+  it('ProductDetail acepta brand, score, classification y nutrition null', () => {
+    const parsed = productDetailSchema.parse(productDetail);
+    expect(parsed.nutrition).toBeNull();
+    expect(productResponseSchema.parse({ product: productDetail }).product.brand).toBeNull();
+  });
+
+  it('el listado de productos parsea items con score y classification null', () => {
+    const parsed = productsResponseSchema.parse({
+      products: [productRef],
+      next_cursor: null,
+    });
+    expect(parsed.products[0].score).toBeNull();
   });
 });

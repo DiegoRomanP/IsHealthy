@@ -313,7 +313,10 @@ h3 {
 }
 
 .page-back {
+  display: inline-block;
+  font-size: 0.9rem;
   font-weight: 600;
+  margin-bottom: 8px;
   color: var(--color-text-muted);
 }
 
@@ -459,6 +462,11 @@ h3 {
 .score-badge span {
   font-weight: 500;
   font-size: 0.85em;
+}
+
+.score-badge--none {
+  background: var(--color-bg);
+  color: var(--color-text-muted);
 }
 
 .score-badge--ok {
@@ -1028,6 +1036,95 @@ h3 {
 
 .empty-state__action {
   margin-top: 12px;
+}
+
+.empty-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ---------- productos (búsqueda y detalle) ---------- */
+
+.search-bar {
+  margin-bottom: 16px;
+  max-width: 520px;
+}
+
+.product-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.product-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  color: var(--color-text);
+}
+
+.product-row:hover {
+  border-color: var(--color-primary);
+}
+
+.product-row__name {
+  flex: 1;
+  font-weight: 500;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- perfil ---------- */
+
+.profile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 520px;
+}
+
+.profile-card__header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.profile-card__username {
+  font-size: 1.25rem;
+}
+
+.profile-fields {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.profile-fields__item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 10px;
+}
+
+.profile-fields dt {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.profile-fields dd {
+  margin: 0;
+  font-weight: 500;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.action-btn--danger:hover:not(:disabled) {
+  color: var(--color-bad);
+  background: var(--color-bad-soft);
 }
 
 /* ============================================================

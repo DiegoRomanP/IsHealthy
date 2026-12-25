@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
@@ -12,7 +12,7 @@ import { ScoreGauge } from '../../src/components/ui/ScoreGauge';
 import { useAnalyze } from '../../src/features/analyze/hooks';
 import { compressToWebP } from '../../src/lib/image';
 import { classificationLabels } from '../../src/lib/score';
-import { ApiError, errorMessage, type ImageInput } from '../../src/services/backend';
+import { errorMessage, type ImageInput } from '../../src/services/backend';
 import type { Analysis, ProductRef } from '../../src/services/schemas';
 import { colors, radius, spacing } from '../../src/styles/theme';
 
@@ -84,7 +84,7 @@ export default function AnalyzePage(): JSX.Element {
           <PreviewStage
             image={image}
             analyzing={analyze.isPending}
-            error={analyze.error instanceof ApiError ? errorMessage(analyze.error) : null}
+            error={analyze.error !== null ? errorMessage(analyze.error) : null}
             onAnalyze={submitAnalysis}
             onRetake={() => setStage('idle')}
           />
@@ -128,14 +128,21 @@ function CameraStage({ onShot, onCancel }: { onShot: (image: ImageInput) => void
   const cameraRef = useRef<CameraView>(null);
 
   if (!permission?.granted) {
+    const canAskAgain = permission?.canAskAgain ?? true;
     return (
       <View style={styles.stageGap}>
         <EmptyState
           emoji="🔒"
           title="Permiso de cámara"
           description="IsFitNess necesita acceso a la cámara para fotografiar el envase."
-          actionLabel={permission?.canAskAgain ? 'Dar permiso' : 'Abrir ajustes'}
-          onAction={() => void requestPermission()}
+          actionLabel={canAskAgain ? 'Dar permiso' : 'Abrir ajustes'}
+          onAction={() => {
+            if (canAskAgain) {
+              void requestPermission();
+            } else {
+              void Linking.openSettings();
+            }
+          }}
         />
         <Button title="Cancelar" variant="ghost" onPress={onCancel} />
       </View>
@@ -207,15 +214,17 @@ function ResultStage({ analysis, cached, onReset }: { analysis: Analysis; cached
       </View>
 
       <Text style={styles.sectionTitle}>
-        {analysis.product.name} · {analysis.product.brand}
+        {analysis.product.brand !== null
+          ? `${analysis.product.name} · ${analysis.product.brand}`
+          : analysis.product.name}
       </Text>
 
       <Text style={styles.subsectionTitle}>Ingredientes a vigilar</Text>
       {analysis.ingredients.some((ingredient) => ingredient.matched) ? (
         analysis.ingredients
           .filter((ingredient) => ingredient.matched)
-          .map((ingredient) => (
-            <View key={ingredient.name} style={styles.ingredientRow}>
+          .map((ingredient, index) => (
+            <View key={`${ingredient.name}-${index}`} style={styles.ingredientRow}>
               <View style={styles.ingredientText}>
                 <Text style={styles.ingredientName}>{ingredient.name}</Text>
                 {ingredient.description !== null ? (

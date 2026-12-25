@@ -36,7 +36,6 @@ def make_table() -> list[Ingredient]:
                 "hfcs",
                 "jarabe de maíz de alta fructosa",
                 "isoglucosa",
-                "fructosa",
             ),
             category="riesgoso",
             harm_score=85,
