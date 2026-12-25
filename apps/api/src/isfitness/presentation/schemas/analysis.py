@@ -129,3 +129,19 @@ class AnalysisResponse(BaseModel):
     analysis: AnalysisSchema
     cached: bool
     candidates: list[VisualCandidateSchema] = Field(default_factory=list)
+    job_id: str | None = None
+    status: str | None = None
+
+
+class ConfirmVisualMatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["confirm", "force_ocr"]
+    product_id: str | None = None
+
+
+class ConfirmVisualMatchResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job: AnalysisJobSchema
+    analysis: AnalysisResponse | None = None

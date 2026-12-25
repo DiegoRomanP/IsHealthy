@@ -156,6 +156,8 @@ class AnalysisDTO(BaseModel):
     requires_confirmation: bool = False
     disclaimer: str | None = None
     candidates: list[VisualCandidateDTO] = Field(default_factory=list)
+    job_id: str | None = None
+    status: str | None = None
 
 
 class ProductSummaryDTO(BaseModel):

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from isfitness.application.errors import UnauthorizedError
 from isfitness.application.use_cases.analyze_product_photo import AnalyzeProductPhoto
+from isfitness.application.use_cases.confirm_visual_match import ConfirmVisualMatch
 from isfitness.application.use_cases.create_comment import CreateComment
 from isfitness.application.use_cases.create_post import CreatePost
 from isfitness.application.use_cases.delete_post import DeletePost
@@ -84,6 +85,7 @@ from isfitness.infrastructure.persistence.visual_repository import (
 from isfitness.infrastructure.queue.redis_job_queue import RedisAnalysisJobQueue
 from isfitness.infrastructure.storage.minio_storage import MinioStorage
 from isfitness.infrastructure.vision.fake_extractor import FakeGeminiExtractor
+from isfitness.infrastructure.vision.free_ocr_adapter import FreeOcrProductExtractor
 from isfitness.infrastructure.vision.gemini_client import GeminiVisionClient
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -189,9 +191,15 @@ def get_analysis_cache() -> AnalysisCache:
 @lru_cache
 def _get_extractor_singleton() -> ProductExtractor:
     settings = get_settings()
+    if settings.ocr_mode == "fake":
+        return FakeGeminiExtractor()
     if settings.gemini_api_key:
         return GeminiVisionClient(settings.gemini_api_key, settings.gemini_model)
-    # Sin GEMINI_API_KEY: extractor determinista, sin red (dev y tests).
+    if settings.ocr_mode == "free" and settings.ocr_vlm_endpoint:
+        return FreeOcrProductExtractor(
+            vlm_endpoint=settings.ocr_vlm_endpoint,
+            vlm_model=settings.ocr_vlm_model,
+        )
     return FakeGeminiExtractor()
 
 
@@ -364,10 +372,31 @@ def get_analyze_product_photo(
     storage: ImageStorage = Depends(get_storage),
     analysis_cache: AnalysisCache = Depends(get_analysis_cache),
     clock: Clock = Depends(get_clock),
+    visual_index: VisualIndexRepository = Depends(get_visual_index_repo),
+    jobs: AnalysisJobRepository = Depends(get_analysis_job_repo),
+    settings: Settings = Depends(get_settings_dep),
 ) -> AnalyzeProductPhoto:
     return AnalyzeProductPhoto(
-        extractor, ingredients, products, storage, analysis_cache, clock
+        extractor,
+        ingredients,
+        products,
+        storage,
+        analysis_cache,
+        clock,
+        visual_index=visual_index,
+        jobs=jobs,
+        visual_high_threshold=settings.visual_high_threshold,
+        visual_candidate_threshold=settings.visual_candidate_threshold,
     )
+
+
+def get_confirm_visual_match(
+    jobs: AnalysisJobRepository = Depends(get_analysis_job_repo),
+    products: ProductRepository = Depends(get_product_repo),
+    job_queue: AnalysisJobQueue = Depends(get_analysis_job_queue),
+    clock: Clock = Depends(get_clock),
+) -> ConfirmVisualMatch:
+    return ConfirmVisualMatch(jobs, products, job_queue, clock)
 
 
 def get_get_product(

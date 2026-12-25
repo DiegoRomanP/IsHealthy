@@ -43,6 +43,13 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
 
+    ocr_mode: str = "free"
+    ocr_vlm_endpoint: str = ""
+    ocr_vlm_model: str = "paddleocr-vl"
+    off_enabled: bool = True
+    visual_high_threshold: float = 0.88
+    visual_candidate_threshold: float = 0.76
+
     # S3/MinIO para imágenes originales (defaults del .env.example).
     s3_endpoint: str = "http://localhost:9000"
     s3_access_key: str = "minioadmin"

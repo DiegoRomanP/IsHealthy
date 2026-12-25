@@ -151,6 +151,8 @@ def analysis_to_schema(dto: AnalysisDTO) -> AnalysisResponse:
         ),
         cached=dto.cached,
         candidates=[_visual_candidate_schema(c) for c in dto.candidates],
+        job_id=dto.job_id,
+        status=dto.status,
     )
 
 
