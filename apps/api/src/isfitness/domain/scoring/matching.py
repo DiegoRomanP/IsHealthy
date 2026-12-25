@@ -1,4 +1,4 @@
-"""Matching determinista de ingredientes contra la tabla (docs/scoring.md §5).
+"""Matching determinista de ingredientes contra la tabla (.docs/backend/scoring.md §5).
 
 Nivel 1 (exacto): texto normalizado == name o alias de una fila.
 Nivel 2 (tokens): todos los tokens de un name/alias aparecen como tokens

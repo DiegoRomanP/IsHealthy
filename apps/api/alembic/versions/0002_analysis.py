@@ -1,9 +1,9 @@
 """Migración 0002 (Etapa 3): tabla ingredients + análisis en products.
 
-- ingredients según docs/scoring.md §5 (CHECK de category y harm_score).
+- ingredients según .docs/backend/scoring.md §5 (CHECK de category y harm_score).
 - products: columnas del análisis (score, classification, nutrition/
   ingredients/warnings JSONB, analysis_count) + índices name/brand.
-- Seed determinista de las 20 filas de docs/scoring.md §5.
+- Seed determinista de las 20 filas de .docs/backend/scoring.md §5.
 """
 from typing import Sequence, Union
 
@@ -16,7 +16,7 @@ down_revision: Union[str, None] = "0001"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-# Seed mínimo (20 filas) — docs/scoring.md §5, verbatim.
+# Seed mínimo (20 filas) — .docs/backend/scoring.md §5, verbatim.
 _INGREDIENTS: list[dict] = [
     {
         "id": "ing_01",

@@ -1,4 +1,4 @@
-"""Router analysis: POST /api/v1/analysis (docs/api.md §9).
+"""Router analysis: POST /api/v1/analysis (.docs/backend/api.md §9).
 
 Multipart "image" (jpeg/png/webp, máx 8 MB). 202 análisis nuevo
 (cached=false) · 200 cache hit (cached=true).

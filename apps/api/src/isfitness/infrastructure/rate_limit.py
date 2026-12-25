@@ -1,4 +1,4 @@
-"""Rate limiting real con contadores Redis (docs/api.md §2: 429 RATE_LIMITED).
+"""Rate limiting real con contadores Redis (.docs/backend/api.md §2: 429 RATE_LIMITED).
 
 Límites del contrato:
 - POST /api/v1/analysis → 10/hora por usuario (id del JWT `sub`; si el
@@ -32,8 +32,8 @@ from isfitness.infrastructure.cache.redis_client import get_redis_client
 logger = logging.getLogger("isfitness.rate_limit")
 
 _WINDOW_SECONDS = 3600
-_ANALYSIS_LIMIT_PER_HOUR = 10  # docs/api.md §9: 10 análisis/hora por usuario
-_AUTH_LIMIT_PER_HOUR = 30  # docs/api.md: register+login 30/hora por IP
+_ANALYSIS_LIMIT_PER_HOUR = 10  # .docs/backend/api.md §9: 10 análisis/hora por usuario
+_AUTH_LIMIT_PER_HOUR = 30  # .docs/backend/api.md: register+login 30/hora por IP
 _AUTH_PATHS = frozenset({"/api/v1/auth/register", "/api/v1/auth/login"})
 
 

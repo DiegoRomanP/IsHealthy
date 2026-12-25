@@ -34,7 +34,7 @@ from isfitness.domain.scoring.engine import score as score_product
 from isfitness.domain.scoring.fingerprint import compute_fingerprint
 from isfitness.domain.scoring.matching import match_ingredients
 
-ANALYSIS_CACHE_TTL_SECONDS = 60 * 60 * 24 * 7  # 7 días (docs/architecture.md §3)
+ANALYSIS_CACHE_TTL_SECONDS = 60 * 60 * 24 * 7  # 7 días (.docs/architecture/overview.md §3)
 
 
 def _serialize_dto(dto: AnalysisDTO) -> bytes:

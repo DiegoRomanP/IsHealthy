@@ -1,4 +1,4 @@
-"""GetProduct — GET /api/v1/products/{id} (docs/api.md §10)."""
+"""GetProduct — GET /api/v1/products/{id} (.docs/backend/api.md §10)."""
 from __future__ import annotations
 
 from isfitness.application.errors import NotFoundError

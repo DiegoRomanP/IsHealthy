@@ -2,7 +2,7 @@
 
 `harm_score` 0..100: 0 = inocuo documentado; 30..49 = controvertido;
 50..69 = vigilado por autoridades; >=70 = riesgo documentado (OMS/IARC).
-Los `nutriente` llevan harm_score = 0 fijo (docs/scoring.md §5).
+Los `nutriente` llevan harm_score = 0 fijo (.docs/backend/scoring.md §5).
 """
 from __future__ import annotations
 

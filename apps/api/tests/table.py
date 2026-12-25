@@ -1,7 +1,7 @@
 """Tabla de ingredientes para tests — subconjunto del seed 0002.
 
 Réplica exacta (name/aliases/harm_score/category) de las filas de
-docs/scoring.md §5 que usan los tests; el seed completo vive en
+.docs/backend/scoring.md §5 que usan los tests; el seed completo vive en
 alembic/versions/0002_analysis.py.
 """
 from __future__ import annotations

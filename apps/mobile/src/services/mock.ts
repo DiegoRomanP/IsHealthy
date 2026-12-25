@@ -31,7 +31,7 @@ import type {
 } from './schemas';
 
 /**
- * Mock in-memory del contrato completo (docs/api.md). Misma interfaz y shapes
+ * Mock in-memory del contrato completo (.docs/backend/api.md). Misma interfaz y shapes
  * que el cliente HTTP real (y que el mock del web): toda respuesta se valida
  * con los schemas Zod.
  *

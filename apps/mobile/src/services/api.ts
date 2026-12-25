@@ -17,7 +17,7 @@ import {
 } from './schemas';
 
 /**
- * Cliente HTTP del contrato v1 (docs/api.md) con el mismo patrón mock-first
+ * Cliente HTTP del contrato v1 (.docs/backend/api.md) con el mismo patrón mock-first
  * del web: USE_MOCK (default) devuelve el backend en memoria; si no, fetch
  * real con Bearer token y validación Zod de cada respuesta.
  */

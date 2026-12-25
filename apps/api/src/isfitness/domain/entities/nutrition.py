@@ -1,7 +1,7 @@
-"""NutritionPerServing — tabla nutricional por porción (docs/api.md §9).
+"""NutritionPerServing — tabla nutricional por porción (.docs/backend/api.md §9).
 
 Valores Decimal | None: None = no declarado en el envase (0 puntos y
-descalifica el bonus de coherencia en el motor, docs/scoring.md §2).
+descalifica el bonus de coherencia en el motor, .docs/backend/scoring.md §2).
 """
 from __future__ import annotations
 

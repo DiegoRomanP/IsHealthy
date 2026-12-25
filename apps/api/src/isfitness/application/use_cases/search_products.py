@@ -1,4 +1,4 @@
-"""SearchProducts — GET /api/v1/products?q=&cursor=&limit (docs/api.md §10).
+"""SearchProducts — GET /api/v1/products?q=&cursor=&limit (.docs/backend/api.md §10).
 
 Búsqueda por nombre/marca (substring case-insensitive); `q` vacío =
 lista de productos recientes. Keyset (created_at DESC, id DESC) con

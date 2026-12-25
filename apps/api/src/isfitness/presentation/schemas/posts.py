@@ -1,4 +1,4 @@
-"""Schemas de posts y feed (docs/api.md §3, §5, §6)."""
+"""Schemas de posts y feed (.docs/backend/api.md §3, §5, §6)."""
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator

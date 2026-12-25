@@ -1,4 +1,4 @@
-"""Schemas de POST /api/v1/analysis (docs/api.md §9)."""
+"""Schemas de POST /api/v1/analysis (.docs/backend/api.md §9)."""
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
@@ -60,7 +60,7 @@ class AnalysisSchema(BaseModel):
 
 
 class AnalysisResponse(BaseModel):
-    """202 análisis nuevo · 200 cache hit (docs/api.md §9)."""
+    """202 análisis nuevo · 200 cache hit (.docs/backend/api.md §9)."""
 
     model_config = ConfigDict(extra="forbid")
 

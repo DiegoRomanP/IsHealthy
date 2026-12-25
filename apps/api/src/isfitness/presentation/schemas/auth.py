@@ -1,4 +1,4 @@
-"""Schemas de auth (docs/api.md §4)."""
+"""Schemas de auth (.docs/backend/api.md §4)."""
 from __future__ import annotations
 
 import re

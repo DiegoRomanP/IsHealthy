@@ -1,4 +1,4 @@
-"""GeminiVisionClient — extractor real con Gemini Vision (docs/api.md §9).
+"""GeminiVisionClient — extractor real con Gemini Vision (.docs/backend/api.md §9).
 
 La IA SOLO extrae datos del envase (nombre, marca, ingredientes, tabla
 nutricional por porción); el scoring es local y determinista. JSON mode

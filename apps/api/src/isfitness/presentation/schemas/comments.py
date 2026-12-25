@@ -1,4 +1,4 @@
-"""Schemas de comments (docs/api.md §7)."""
+"""Schemas de comments (.docs/backend/api.md §7)."""
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator

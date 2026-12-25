@@ -1,6 +1,6 @@
-"""Schemas compartidos — espejo exacto de docs/api.md §3.
+"""Schemas compartidos — espejo exacto de .docs/backend/api.md §3.
 
-Las fechas se serializan ISO 8601 UTC con sufijo `Z` (docs/api.md §1).
+Las fechas se serializan ISO 8601 UTC con sufijo `Z` (.docs/backend/api.md §1).
 """
 from __future__ import annotations
 

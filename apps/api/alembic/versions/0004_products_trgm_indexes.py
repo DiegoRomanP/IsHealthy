@@ -1,6 +1,6 @@
 """Migración 0004: extensión pg_trgm e índices GIN en products.name/brand.
 
-La búsqueda `GET /products?q=` usa ILIKE '%q%' (docs/architecture.md §6);
+La búsqueda `GET /products?q=` usa ILIKE '%q%' (.docs/architecture/overview.md §6);
 sin índices trigram GIN cada búsqueda hace un sequential scan. `brand` es
 nullable pero GIN indexa igualmente las filas con valor.
 """

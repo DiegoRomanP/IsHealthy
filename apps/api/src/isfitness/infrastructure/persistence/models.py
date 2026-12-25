@@ -63,7 +63,7 @@ class ProductORM(Base):
 
 
 class IngredientORM(Base):
-    """Tabla de ingredientes versionada (docs/scoring.md §5). Solo lectura."""
+    """Tabla de ingredientes versionada (.docs/backend/scoring.md §5). Solo lectura."""
 
     __tablename__ = "ingredients"
 
