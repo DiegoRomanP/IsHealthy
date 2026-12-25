@@ -32,6 +32,47 @@ async def test_create_post_unknown_product_404(create_post):
         )
 
 
+async def test_create_post_checks_image_existence_without_downloading(
+    posts, products, feed_cache, clock
+):
+    from isfitness.application.errors import ImageNotFoundError
+    from isfitness.application.use_cases.create_post import CreatePost
+    from tests.fakes import FakePostImageStorage
+
+    class SpyPostImageStorage(FakePostImageStorage):
+        def __init__(self) -> None:
+            super().__init__()
+            self.exists_calls: list[str] = []
+            self.get_calls: list[str] = []
+
+        async def exists_post_image(self, image_id: str) -> bool:
+            self.exists_calls.append(image_id)
+            return image_id in self._images
+
+        async def get_post_image(self, image_id: str):
+            self.get_calls.append(image_id)
+            return await super().get_post_image(image_id)
+
+    storage = SpyPostImageStorage()
+    use_case = CreatePost(posts, products, storage, feed_cache, clock)
+    author = make_user()
+    image_id = await storage.save_post_image(b"img", "image/png")
+
+    dto = await use_case.execute(
+        author, content=None, image_id=image_id, product_id=None
+    )
+    assert dto.image_id == image_id
+    assert storage.exists_calls == [image_id]
+    assert storage.get_calls == []
+
+    with pytest.raises(ImageNotFoundError):
+        await use_case.execute(
+            author, content=None, image_id="missing_img", product_id=None
+        )
+    assert storage.exists_calls == [image_id, "missing_img"]
+    assert storage.get_calls == []
+
+
 async def test_delete_post_of_another_user_forbidden(
     delete_post, users, posts, feed_cache
 ):

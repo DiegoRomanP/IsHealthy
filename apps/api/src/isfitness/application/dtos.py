@@ -1,4 +1,4 @@
-"""DTOs Pydantic v2 de entrada/salida de casos de uso (docs/api.md §3)."""
+"""DTOs Pydantic v2 de entrada/salida de casos de uso (.docs/backend/api.md §3)."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -60,7 +60,7 @@ class CommentDTO(BaseModel):
 
 
 class NutritionDTO(BaseModel):
-    """Tabla nutricional por porción (docs/api.md §9)."""
+    """Tabla nutricional por porción (.docs/backend/api.md §9)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -97,7 +97,7 @@ class AnalysisProductRefDTO(BaseModel):
 
 
 class AnalysisDTO(BaseModel):
-    """Respuesta completa de POST /api/v1/analysis (docs/api.md §9)."""
+    """Respuesta completa de POST /api/v1/analysis (.docs/backend/api.md §9)."""
 
     fingerprint: str
     product: AnalysisProductRefDTO
@@ -110,7 +110,7 @@ class AnalysisDTO(BaseModel):
 
 
 class ProductSummaryDTO(BaseModel):
-    """Item de GET /api/v1/products (docs/api.md §10)."""
+    """Item de GET /api/v1/products (.docs/backend/api.md §10)."""
 
     id: str
     name: str
@@ -125,7 +125,7 @@ class ProductsPage(BaseModel):
 
 
 class ProductDTO(BaseModel):
-    """Producto completo de GET /api/v1/products/{id} (docs/api.md §10)."""
+    """Producto completo de GET /api/v1/products/{id} (.docs/backend/api.md §10)."""
 
     id: str
     name: str

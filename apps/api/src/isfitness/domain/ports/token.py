@@ -1,5 +1,5 @@
 """Puerto TokenService — emisión/validación de tokens de acceso (JWT HS256,
-`sub` = user id, exp 7 días según docs/api.md §1)."""
+`sub` = user id, exp 7 días según .docs/backend/api.md §1)."""
 from __future__ import annotations
 
 from typing import Protocol

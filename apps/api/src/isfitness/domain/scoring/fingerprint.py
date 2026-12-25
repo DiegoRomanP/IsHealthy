@@ -1,4 +1,4 @@
-"""Huella de producto: SHA-256 de JSON canónico (docs/architecture.md §3).
+"""Huella de producto: SHA-256 de JSON canónico (.docs/architecture/overview.md §3).
 
 Incluye nombre y marca normalizados, ingredientes normalizados y ordenados,
 y tabla nutricional por porción redondeada a 1 decimal. Así dos
@@ -6,7 +6,7 @@ reformulaciones o variantes con igual nombre/marca no colisionan, y dos
 fotos del mismo producto producen la misma huella.
 
 Se persiste el hex digest (64 chars); la API lo presenta con prefijo
-"sha256:" (docs/api.md §9).
+"sha256:" (.docs/backend/api.md §9).
 """
 from __future__ import annotations
 

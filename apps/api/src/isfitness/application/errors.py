@@ -1,6 +1,6 @@
 """Excepciones de dominio/aplicación → mapeadas a HTTP en presentation/.
 
-Los códigos siguen docs/api.md §2: 400 VALIDATION_ERROR, 401 UNAUTHORIZED,
+Los códigos siguen .docs/backend/api.md §2: 400 VALIDATION_ERROR, 401 UNAUTHORIZED,
 403 FORBIDDEN, 404 NOT_FOUND, 409 ALREADY_EXISTS, 413 PAYLOAD_TOO_LARGE,
 415 UNSUPPORTED_MEDIA_TYPE, 422 EXTRACTION_FAILED, 429 RATE_LIMITED,
 500 INTERNAL_ERROR.
@@ -39,7 +39,7 @@ class NotFoundError(AppError):
 
 
 class ImageNotFoundError(NotFoundError):
-    """image_id inexistente → 404 IMAGE_NOT_FOUND (docs/api.md §11)."""
+    """image_id inexistente → 404 IMAGE_NOT_FOUND (.docs/backend/api.md §11)."""
 
     code = "IMAGE_NOT_FOUND"
 
@@ -54,13 +54,13 @@ class RateLimitedError(AppError):
 
 
 class PayloadTooLargeError(AppError):
-    """Imagen > 8 MB → 413 PAYLOAD_TOO_LARGE (docs/api.md §9)."""
+    """Imagen > 8 MB → 413 PAYLOAD_TOO_LARGE (.docs/backend/api.md §9)."""
 
     code = "PAYLOAD_TOO_LARGE"
 
 
 class UnsupportedMediaTypeError(AppError):
-    """Content-Type no soportado (jpeg/png/webp) → 415 (docs/api.md §9)."""
+    """Content-Type no soportado (jpeg/png/webp) → 415 (.docs/backend/api.md §9)."""
 
     code = "UNSUPPORTED_MEDIA_TYPE"
 

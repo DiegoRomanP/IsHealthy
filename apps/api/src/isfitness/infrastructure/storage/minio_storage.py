@@ -109,6 +109,20 @@ class MinioStorage:
         )
         return image_id
 
+    async def exists_post_image(self, image_id: str) -> bool:
+        return await asyncio.to_thread(self._exists_post_image, image_id)
+
+    def _exists_post_image(self, image_id: str) -> bool:
+        client = self._client()
+        key = f"{_POST_IMAGE_PREFIX}/{image_id}"
+        try:
+            client.stat_object(self._bucket, key)
+            return True
+        except S3Error as exc:
+            if exc.code in ("NoSuchKey", "NoSuchObject"):
+                return False
+            raise
+
     async def get_post_image(self, image_id: str) -> StoredImage | None:
         return await asyncio.to_thread(self._read_post_image, image_id)
 

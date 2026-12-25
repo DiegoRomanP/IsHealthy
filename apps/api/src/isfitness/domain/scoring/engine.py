@@ -1,4 +1,4 @@
-"""Motor de salud determinista (docs/scoring.md §§1-6) — FUNCIÓN PURA.
+"""Motor de salud determinista (.docs/backend/scoring.md §§1-6) — FUNCIÓN PURA.
 
 score = clamp(50 + puntos_nutricionales − penalización_aditivos, 0, 100)
 
@@ -23,7 +23,7 @@ _PENALTY_CAP = Decimal(40)
 _ADDITIVE_FACTOR = Decimal("0.2")
 _ZERO = Decimal(0)
 
-# Umbrales "banda 0" (docs/scoring.md §2) usados en warnings de nutrientes.
+# Umbrales "banda 0" (.docs/backend/scoring.md §2) usados en warnings de nutrientes.
 HEALTHY_ADDED_SUGARS_G = Decimal(5)
 HEALTHY_SODIUM_MG = Decimal(120)
 HEALTHY_SATURATED_FAT_G = Decimal("1.5")

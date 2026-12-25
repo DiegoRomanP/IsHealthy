@@ -1,4 +1,4 @@
-"""Schemas de imágenes (docs/api.md §11)."""
+"""Schemas de imágenes (.docs/backend/api.md §11)."""
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict

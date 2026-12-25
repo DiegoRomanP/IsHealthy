@@ -3,7 +3,7 @@
 Selección por hash de la imagen: misma imagen → mismo producto, siempre.
 Se usa automáticamente cuando GEMINI_API_KEY está vacía, así dev y tests
 corren sin key ni red. Los fixtures replican los ejemplos §8 de
-docs/scoring.md (scores esperados 28, 69 y 32).
+.docs/backend/scoring.md (scores esperados 28, 69 y 32).
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import Any, Sequence
 from isfitness.domain.entities.nutrition import NutritionPerServing
 from isfitness.domain.ports.extractor import ExtractedProductData
 
-# Fixtures: ejemplos numéricos de docs/scoring.md §8.
+# Fixtures: ejemplos numéricos de .docs/backend/scoring.md §8.
 DEFAULT_FIXTURES: tuple[dict[str, Any], ...] = (
     {
         "name": "Barrita de cereal Crunchy",

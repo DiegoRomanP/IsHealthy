@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../services/api';
+import { api, setUnauthorizedHandler } from '../services/api';
 import { ApiError, errorMessage } from '../services/backend';
 import { getToken, setToken, clearToken } from '../services/token';
 import type { User } from '../services/schemas';
@@ -42,7 +42,16 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
     retry: false,
   });
 
-  // 401 (p. ej. token huérfano tras reiniciar el mock) → sesión anónima.
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      queryClient.clear();
+      setTokenState(null);
+    });
+    return () => {
+      setUnauthorizedHandler(null);
+    };
+  }, [queryClient]);
+
   useEffect(() => {
     if (meQuery.error instanceof ApiError && meQuery.error.status === 401) {
       void clearToken();

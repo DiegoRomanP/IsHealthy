@@ -2,7 +2,7 @@
 
 La fructosa es un monosacárido, no jarabe de maíz de alta fructosa; matchear
 `fructosa` contra HFCS marcaba productos con fructosa como riesgosos (85).
-docs/scoring.md §5 ya no incluye ese alias.
+.docs/backend/scoring.md §5 ya no incluye ese alias.
 """
 from typing import Sequence, Union
 

@@ -86,6 +86,6 @@ class ProductRepository(Protocol):
 
 
 class IngredientRepository(Protocol):
-    """Tabla de ingredientes versionada (docs/scoring.md §5) — lectura."""
+    """Tabla de ingredientes versionada (.docs/backend/scoring.md §5) — lectura."""
 
     async def list_all(self) -> list[Ingredient]: ...

@@ -1,4 +1,4 @@
-"""Router images: POST /api/v1/images · GET /api/v1/images/{id} (docs/api.md §11).
+"""Router images: POST /api/v1/images · GET /api/v1/images/{id} (.docs/backend/api.md §11).
 
 - POST: Bearer requerido; multipart "image" (jpeg/png/webp, máx 8 MB) →
   201 {image_id, url}. url = "/api/v1/images/{image_id}" (los clientes

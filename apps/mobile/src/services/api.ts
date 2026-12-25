@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ApiError, type ApiBackend, type ImageInput, type ListParams, type SearchParams } from './backend';
-import { getToken } from './token';
+import { clearToken, getToken } from './token';
 import { getMockImageUrl, mockBackend } from './mock';
 import {
   analysisResponseSchema,
@@ -17,7 +17,7 @@ import {
 } from './schemas';
 
 /**
- * Cliente HTTP del contrato v1 (docs/api.md) con el mismo patrón mock-first
+ * Cliente HTTP del contrato v1 (.docs/backend/api.md) con el mismo patrón mock-first
  * del web: USE_MOCK (default) devuelve el backend en memoria; si no, fetch
  * real con Bearer token y validación Zod de cada respuesta.
  */
@@ -38,6 +38,20 @@ async function readJson(response: Response): Promise<unknown> {
   } catch {
     throw new ApiError(500, 'INTERNAL_ERROR', 'Respuesta del servidor inválida');
   }
+}
+
+type UnauthorizedHandler = () => void;
+
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  unauthorizedHandler = handler;
+}
+
+async function handleUnauthorized(path: string): Promise<void> {
+  if (path === '/auth/login' || path === '/auth/register') return;
+  await clearToken();
+  unauthorizedHandler?.();
 }
 
 async function readApiError(response: Response): Promise<ApiError> {
@@ -76,12 +90,51 @@ async function request<S extends z.ZodTypeAny>(
     throw new ApiError(0, 'NETWORK', 'No se pudo conectar con el servidor');
   }
   if (!response.ok) {
+    if (response.status === 401) {
+      await handleUnauthorized(path);
+    }
     throw await readApiError(response);
   }
   const data: unknown =
     response.status === 204
-      ? undefined // DELETE y unlike responden 204 sin cuerpo (docs/api.md)
+      ? undefined
       : await readJson(response);
+  const result = schema.safeParse(data);
+  if (!result.success) {
+    throw new ApiError(500, 'INTERNAL_ERROR', 'Respuesta del servidor inválida');
+  }
+  return result.data;
+}
+
+async function uploadMultipart<S extends z.ZodTypeAny>(
+  path: string,
+  image: ImageInput,
+  schema: S,
+): Promise<z.infer<S>> {
+  const token = await getToken();
+  const form = new FormData();
+  form.append('image', {
+    uri: image.uri,
+    type: image.mimeType,
+    name: image.fileName ?? 'upload.jpg',
+  } as unknown as Blob);
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method: 'POST',
+      headers: token !== null ? { Authorization: `Bearer ${token}` } : undefined,
+      body: form,
+    });
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'No se pudo conectar con el servidor');
+  }
+  if (!response.ok) {
+    if (response.status === 401) {
+      await handleUnauthorized(path);
+    }
+    throw await readApiError(response);
+  }
+  const data = await readJson(response);
   const result = schema.safeParse(data);
   if (!result.success) {
     throw new ApiError(500, 'INTERNAL_ERROR', 'Respuesta del servidor inválida');
@@ -140,62 +193,11 @@ const httpBackend: ApiBackend = {
   unlikePost(postId: string) {
     return request(`/posts/${encodeURIComponent(postId)}/like`, z.void(), { method: 'DELETE' });
   },
-  async analyzeImage(image: ImageInput) {
-    const token = await getToken();
-    const form = new FormData();
-    // En React Native FormData acepta {uri, name, type}.
-    form.append('image', {
-      uri: image.uri,
-      type: image.mimeType,
-      name: image.fileName ?? 'upload.jpg',
-    } as unknown as Blob);
-    let response: Response;
-    try {
-      response = await fetch(`${BASE_URL}/analysis`, {
-        method: 'POST',
-        headers: token !== null ? { Authorization: `Bearer ${token}` } : undefined,
-        body: form,
-      });
-    } catch {
-      throw new ApiError(0, 'NETWORK', 'No se pudo conectar con el servidor');
-    }
-    if (!response.ok) {
-      throw await readApiError(response);
-    }
-    const data = await readJson(response);
-    const result = analysisResponseSchema.safeParse(data);
-    if (!result.success) {
-      throw new ApiError(500, 'INTERNAL_ERROR', 'Respuesta del servidor inválida');
-    }
-    return result.data;
+  analyzeImage(image: ImageInput) {
+    return uploadMultipart('/analysis', image, analysisResponseSchema);
   },
-  async uploadImage(image: ImageInput) {
-    const token = await getToken();
-    const form = new FormData();
-    form.append('image', {
-      uri: image.uri,
-      type: image.mimeType,
-      name: image.fileName ?? 'upload.jpg',
-    } as unknown as Blob);
-    let response: Response;
-    try {
-      response = await fetch(`${BASE_URL}/images`, {
-        method: 'POST',
-        headers: token !== null ? { Authorization: `Bearer ${token}` } : undefined,
-        body: form,
-      });
-    } catch {
-      throw new ApiError(0, 'NETWORK', 'No se pudo conectar con el servidor');
-    }
-    if (!response.ok) {
-      throw await readApiError(response);
-    }
-    const data = await readJson(response);
-    const result = imageUploadResponseSchema.safeParse(data);
-    if (!result.success) {
-      throw new ApiError(500, 'INTERNAL_ERROR', 'Respuesta del servidor inválida');
-    }
-    return result.data;
+  uploadImage(image: ImageInput) {
+    return uploadMultipart('/images', image, imageUploadResponseSchema);
   },
   getProduct(id: string) {
     return request(`/products/${encodeURIComponent(id)}`, productResponseSchema);

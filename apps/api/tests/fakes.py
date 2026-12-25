@@ -281,6 +281,9 @@ class FakePostImageStorage:
     async def get_post_image(self, image_id: str) -> StoredImage | None:
         return self._images.get(image_id)
 
+    async def exists_post_image(self, image_id: str) -> bool:
+        return image_id in self._images
+
 
 class NoopFeedCache:
     """FeedCache sin red; cuenta invalidaciones para aserciones."""

@@ -21,7 +21,7 @@ import {
 } from './schemas';
 
 /**
- * Cliente HTTP tipado contra /api/v1 (docs/api.md) + selector mock/real.
+ * Cliente HTTP tipado contra /api/v1 (.docs/backend/api.md) + selector mock/real.
  *
  * - baseURL desde VITE_API_URL (default http://localhost:8000/api/v1).
  * - Token Bearer desde localStorage (services/token).

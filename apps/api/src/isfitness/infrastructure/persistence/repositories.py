@@ -355,27 +355,28 @@ class SqlAlchemyProductRepository:
         return _product_from_orm(obj) if obj is not None else None
 
     async def add(self, product: Product) -> Product:
-        self._session.add(
-            ProductORM(
-                id=product.id,
-                name=product.name,
-                brand=product.brand,
-                fingerprint=product.fingerprint,
-                created_at=product.created_at,
-                score=product.score,
-                classification=product.classification,
-                nutrition=_nutrition_to_json(product.nutrition),
-                ingredients=_matches_to_json(product.ingredients),
-                warnings=[
-                    {"type": w.type, "code": w.code, "message": w.message}
-                    for w in product.warnings
-                ],
-                analysis_count=product.analysis_count,
-            )
-        )
         try:
-            await self._session.flush()
-        except IntegrityError as exc:  # fingerprint duplicado (carrera)
+            async with self._session.begin_nested():
+                self._session.add(
+                    ProductORM(
+                        id=product.id,
+                        name=product.name,
+                        brand=product.brand,
+                        fingerprint=product.fingerprint,
+                        created_at=product.created_at,
+                        score=product.score,
+                        classification=product.classification,
+                        nutrition=_nutrition_to_json(product.nutrition),
+                        ingredients=_matches_to_json(product.ingredients),
+                        warnings=[
+                            {"type": w.type, "code": w.code, "message": w.message}
+                            for w in product.warnings
+                        ],
+                        analysis_count=product.analysis_count,
+                    )
+                )
+                await self._session.flush()
+        except IntegrityError as exc:
             raise AlreadyExistsError("El producto ya fue analizado") from exc
         return product
 

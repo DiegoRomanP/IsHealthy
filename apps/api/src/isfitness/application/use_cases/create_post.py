@@ -1,7 +1,7 @@
 """CreatePost: publica al feed con counts en cero (201).
 
 Valida que product_id exista (404) y que image_id exista en el
-almacenamiento (404 IMAGE_NOT_FOUND, docs/api.md §6), e invalida el cache
+almacenamiento (404 IMAGE_NOT_FOUND, .docs/backend/api.md §6), e invalida el cache
 del feed (bump de versión). Al menos uno de content/image_id/product_id
 debe existir — reforzado por el esquema de presentation.
 """
@@ -55,9 +55,9 @@ class CreatePost:
             product = await self._products.get(product_id)
             if product is None:
                 raise NotFoundError("Producto no encontrado")
-        if image_id is not None and await self._images.get_post_image(
+        if image_id is not None and not await self._images.exists_post_image(
             image_id
-        ) is None:
+        ):
             raise ImageNotFoundError("Imagen no encontrada")
         post = await self._posts.add(
             Post(

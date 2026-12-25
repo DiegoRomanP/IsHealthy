@@ -1,4 +1,4 @@
-"""Motor de scoring determinista + matching + huella (docs/scoring.md)."""
+"""Motor de scoring determinista + matching + huella (.docs/backend/scoring.md)."""
 from isfitness.domain.scoring.engine import classify, score
 from isfitness.domain.scoring.fingerprint import compute_fingerprint
 from isfitness.domain.scoring.matching import match_ingredients, match_one

@@ -1,4 +1,4 @@
-"""Normalización de texto para matching de ingredientes (docs/scoring.md §5).
+"""Normalización de texto para matching de ingredientes (.docs/backend/scoring.md §5).
 
 NFKC → minúsculas → eliminar diacríticos (NFD + quitar combining marks)
 → todo carácter no alfanumérico a espacio → colapsar espacios → trim.

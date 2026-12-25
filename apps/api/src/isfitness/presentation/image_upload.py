@@ -16,7 +16,7 @@ from isfitness.application.errors import (
     UnsupportedMediaTypeError,
 )
 
-MAX_IMAGE_BYTES = 8 * 1024 * 1024  # 8 MB (docs/api.md §9, §11)
+MAX_IMAGE_BYTES = 8 * 1024 * 1024  # 8 MB (.docs/backend/api.md §9, §11)
 ALLOWED_CONTENT_TYPES = ("image/jpeg", "image/png", "image/webp")
 _READ_CHUNK_BYTES = 64 * 1024
 

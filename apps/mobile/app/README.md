@@ -1,7 +1,7 @@
 # IsFitNess Mobile
 
 App móvil de IsFitNess construida con React Native + Expo (TypeScript),
-espejo del cliente web sobre el contrato v1 (`docs/api.md`).
+espejo del cliente web sobre el contrato v1 (`.docs/backend/api.md`).
 
 ## Desarrollo
 

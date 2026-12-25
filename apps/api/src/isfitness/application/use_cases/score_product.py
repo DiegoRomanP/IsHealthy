@@ -1,6 +1,6 @@
 """ScoreProduct — puntúa datos ya extraídos contra la tabla de ingredientes.
 
-Caso de uso puro y reutilizable (docs/scoring.md §9): el motor es
+Caso de uso puro y reutilizable (.docs/backend/scoring.md §9): el motor es
 determinista, así que este caso de uso no tiene estado ni reloj. La IA
 jamás puntúa; solo extrae.
 """

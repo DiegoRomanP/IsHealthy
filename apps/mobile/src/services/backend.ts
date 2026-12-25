@@ -60,7 +60,7 @@ export interface SearchParams extends ListParams {
 
 /**
  * Interfaz única del backend: la implementan el cliente HTTP real (api.ts) y
- * el mock in-memory (mock.ts) con las MISMAS shapes de docs/api.md.
+ * el mock in-memory (mock.ts) con las MISMAS shapes de .docs/backend/api.md.
  */
 export interface ApiBackend {
   register(input: RegisterRequest): Promise<AuthResponse>;

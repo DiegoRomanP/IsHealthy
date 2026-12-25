@@ -1,4 +1,4 @@
-"""Motor de scoring: ejemplos dorados docs/scoring.md §8 + bordes.
+"""Motor de scoring: ejemplos dorados .docs/backend/scoring.md §8 + bordes.
 
 Los tres ejemplos §8 deben reproducirse EXACTO (28, 69, 32), warnings
 incluidos. Bordes: clamp 0, techo alcanzable 75, cap 40% de aditivos,
@@ -55,7 +55,7 @@ def _match(name: str, harm: int, category: str) -> IngredientMatch:
     )
 
 
-# --- Ejemplos dorados (docs/scoring.md §8) -------------------------------
+# --- Ejemplos dorados (.docs/backend/scoring.md §8) -------------------------------
 
 
 async def test_ejemplo_1_barrita_es_28_exacto():

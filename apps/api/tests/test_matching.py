@@ -1,6 +1,6 @@
 """Matching de ingredientes: normalización, aliases, contigüidad, desempates.
 
-docs/scoring.md §5: nivel 1 exacto (name/alias), nivel 2 tokens contiguos,
+.docs/backend/scoring.md §5: nivel 1 exacto (name/alias), nivel 2 tokens contiguos,
 desempate harm DESC → name ASC, sin match → matched=False sin penalización.
 """
 from __future__ import annotations

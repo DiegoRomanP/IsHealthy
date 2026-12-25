@@ -1,4 +1,4 @@
-"""Cursor opaco de paginación keyset (docs/api.md §1).
+"""Cursor opaco de paginación keyset (.docs/backend/api.md §1).
 
 Formato: base64url(json {"created_at": "<ISO 8601 UTC con Z>", "id": "..."}),
 clave (created_at DESC, id DESC). Nunca se usa OFFSET.

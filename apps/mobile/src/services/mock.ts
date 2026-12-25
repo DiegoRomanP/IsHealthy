@@ -21,7 +21,9 @@ import {
 } from './schemas';
 import type {
   Analysis,
+  Classification,
   Comment,
+  Nutrition,
   Post,
   ProductDetail,
   ProductRef,
@@ -29,7 +31,7 @@ import type {
 } from './schemas';
 
 /**
- * Mock in-memory del contrato completo (docs/api.md). Misma interfaz y shapes
+ * Mock in-memory del contrato completo (.docs/backend/api.md). Misma interfaz y shapes
  * que el cliente HTTP real (y que el mock del web): toda respuesta se valida
  * con los schemas Zod.
  *
@@ -108,7 +110,15 @@ function ref(user: User): { id: string; username: string } {
 
 // ---------- productos ----------
 
-const products: ProductDetail[] = [
+type SeedProduct = Omit<ProductDetail, 'brand' | 'fingerprint' | 'score' | 'classification' | 'nutrition'> & {
+  brand: string;
+  fingerprint: string;
+  score: number;
+  classification: Classification;
+  nutrition: Nutrition;
+};
+
+const products: SeedProduct[] = [
   {
     id: stableId('barrita'),
     name: 'Barrita de cereal Crunchy',

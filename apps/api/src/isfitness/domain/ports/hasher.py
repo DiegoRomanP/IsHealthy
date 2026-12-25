@@ -1,7 +1,7 @@
 """Puerto PasswordHasher — hash/verificación de contraseñas.
 
 Async: bcrypt es CPU-intensivo (~100 ms por hash); el adaptador real lo
-despacha a un thread para no bloquear el event loop (docs/architecture.md §6).
+despacha a un thread para no bloquear el event loop (.docs/architecture/overview.md §6).
 """
 from __future__ import annotations
 

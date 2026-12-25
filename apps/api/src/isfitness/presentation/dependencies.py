@@ -1,6 +1,6 @@
 """DI con FastAPI Depends: session, repos, adaptadores y casos de uso.
 
-Ningún router instancia un adaptador directamente (docs/architecture.md §5).
+Ningún router instancia un adaptador directamente (.docs/architecture/overview.md §5).
 """
 from __future__ import annotations
 

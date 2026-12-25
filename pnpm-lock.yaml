@@ -10,6 +10,9 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@isfitness/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@react-native-async-storage/async-storage':
         specifier: 1.23.1
         version: 1.23.1(react-native@0.76.9(@babel/core@7.29.20(supports-color@8.1.1))(@babel/preset-env@7.29.20(@babel/core@7.29.20(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@18.3.33)(react@18.3.1)(supports-color@8.1.1))
@@ -68,6 +71,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@isfitness/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@tanstack/react-query':
         specifier: ^5.62.11
         version: 5.108.7(@types/react@18.3.33)(react@18.3.1)
@@ -109,7 +115,15 @@ importers:
         specifier: ^3.2.7
         version: 3.2.7(@types/node@26.6.12)(jsdom@25.0.1(supports-color@8.1.1))(lightningcss@1.27.0)(supports-color@8.1.1)(terser@5.51.4)
 
-  packages/shared: {}
+  packages/shared:
+    dependencies:
+      zod:
+        specifier: ^3.24.1
+        version: 3.25.76
+    devDependencies:
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
 
 packages:
 

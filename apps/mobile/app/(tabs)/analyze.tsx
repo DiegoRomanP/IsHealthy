@@ -220,24 +220,35 @@ function ResultStage({ analysis, cached, onReset }: { analysis: Analysis; cached
       </Text>
 
       <Text style={styles.subsectionTitle}>Ingredientes a vigilar</Text>
-      {analysis.ingredients.some((ingredient) => ingredient.matched) ? (
-        analysis.ingredients
-          .filter((ingredient) => ingredient.matched)
-          .map((ingredient, index) => (
+      {analysis.ingredients.length === 0 ? (
+        <Text style={styles.ingredientDesc}>La etiqueta no declara ingredientes.</Text>
+      ) : (
+        <>
+          {analysis.ingredients.every((ingredient) => !ingredient.matched) ? (
+            <Text style={styles.allClear}>
+              Ningún ingrediente coincide con la lista de vigilancia. Buena señal.
+            </Text>
+          ) : null}
+          {analysis.ingredients.map((ingredient, index) => (
             <View key={`${ingredient.name}-${index}`} style={styles.ingredientRow}>
               <View style={styles.ingredientText}>
                 <Text style={styles.ingredientName}>{ingredient.name}</Text>
-                {ingredient.description !== null ? (
+                {ingredient.matched && ingredient.description !== null ? (
                   <Text style={styles.ingredientDesc}>{ingredient.description}</Text>
                 ) : null}
               </View>
-              {ingredient.harm_score !== null ? (
-                <ScoreBadge score={ingredient.harm_score} size="sm" />
-              ) : null}
+              {ingredient.matched ? (
+                ingredient.harm_score !== null ? (
+                  <ScoreBadge score={ingredient.harm_score} size="sm" />
+                ) : null
+              ) : (
+                <View style={styles.unwatchedPill}>
+                  <Text style={styles.unwatchedPillText}>no vigilado</Text>
+                </View>
+              )}
             </View>
-          ))
-      ) : (
-        <Text style={styles.allClear}>Nada sospechoso en la lista 🎉</Text>
+          ))}
+        </>
       )}
 
       <Text style={styles.subsectionTitle}>Nutrición (por porción)</Text>
@@ -332,6 +343,15 @@ const styles = StyleSheet.create({
   ingredientText: { flex: 1, gap: 2 },
   ingredientName: { fontSize: 14, fontWeight: '600', color: colors.text },
   ingredientDesc: { fontSize: 12, color: colors.textMuted },
+  unwatchedPill: {
+    backgroundColor: colors.bg,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+  },
+  unwatchedPillText: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
   allClear: { fontSize: 14, color: colors.ok },
   nutritionGrid: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radius.sm },
   nutritionRow: {

@@ -1,4 +1,4 @@
-"""Schemas de GET /api/v1/products (docs/api.md §10)."""
+"""Schemas de GET /api/v1/products (.docs/backend/api.md §10)."""
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
