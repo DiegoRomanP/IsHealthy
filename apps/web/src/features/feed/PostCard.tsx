@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Avatar, ScoreBadge } from '../../components/ui';
+import { POST_TYPE_LABELS, POST_TYPE_TONES } from '../../lib/badges';
 import { timeAgo } from '../../lib/format';
 import { getImageUrl } from '../../services/api';
 import type { Post } from '../../services/schemas';
@@ -7,13 +8,10 @@ import { useLikeToggle } from './hooks';
 
 interface PostCardProps {
   post: Post;
-  /** Solo se pasa al autor del post: muestra el botón de eliminar. */
   onDelete?: (post: Post) => void;
-  /** true mientras corre el borrado de ESTE post. */
   deletePending?: boolean;
 }
 
-/** Tarjeta de post: autor, contenido, imagen opcional, producto con score, like y comentarios. */
 export default function PostCard({
   post,
   onDelete,
@@ -31,6 +29,11 @@ export default function PostCard({
             {timeAgo(post.created_at)}
           </time>
         </div>
+        <span
+          className={`meta-pill meta-pill--${POST_TYPE_TONES[post.post_type]} post-card__type`}
+        >
+          {POST_TYPE_LABELS[post.post_type]}
+        </span>
       </header>
       {post.content !== null && post.content !== '' ? (
         <p className="post-card__content">{post.content}</p>
@@ -53,6 +56,28 @@ export default function PostCard({
             {post.product.name}
             {post.product.brand !== null ? ` · ${post.product.brand}` : ''}
           </span>
+        </Link>
+      ) : null}
+      {post.alternative_product != null ? (
+        <Link
+          className="post-card__alternative"
+          to={`/products/${post.alternative_product.id}`}
+          aria-label={`Alternativa más saludable: ${post.alternative_product.name}`}
+        >
+          <span className="post-card__alternative-label">Alternativa más saludable</span>
+          <div className="post-card__alternative-body">
+            <ScoreBadge
+              score={post.alternative_product.score}
+              classification={post.alternative_product.classification}
+              size="sm"
+            />
+            <span className="post-card__product-name">
+              {post.alternative_product.name}
+              {post.alternative_product.brand !== null
+                ? ` · ${post.alternative_product.brand}`
+                : ''}
+            </span>
+          </div>
         </Link>
       ) : null}
       <footer className="post-card__actions">
