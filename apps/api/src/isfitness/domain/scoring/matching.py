@@ -16,10 +16,15 @@ vez para todos los ingredientes extraídos.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Sequence
 
 from isfitness.domain.entities.ingredient import Ingredient
 from isfitness.domain.scoring.normalization import normalize_text
+
+_SIN_INS_RE = re.compile(
+    r"\b(?:sin|ins)\s+(\d{3,4}[a-z]?)(?:\s+(?:i{1,3}|iv|v|vi{1,3}))?\b"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,29 +90,37 @@ def _better(candidate: Ingredient, current: Ingredient | None) -> bool:
     )
 
 
+def _candidate_forms(norm: str) -> tuple[str, ...]:
+    codex_norm = _SIN_INS_RE.sub(r"e\1", norm)
+    if codex_norm != norm:
+        return (norm, codex_norm)
+    return (norm,)
+
+
 def _match_prepared(
     norm: str, prepared: Sequence[_PreparedRow]
 ) -> Ingredient | None:
     if not norm:
         return None
 
-    # Nivel 1: exacto tiene precedencia estricta sobre cualquier Nivel 2.
+    forms = _candidate_forms(norm)
     best_exact: Ingredient | None = None
-    for item in prepared:
-        if norm in item.exact_forms and _better(item.row, best_exact):
-            best_exact = item.row
+    for form in forms:
+        for item in prepared:
+            if form in item.exact_forms and _better(item.row, best_exact):
+                best_exact = item.row
     if best_exact is not None:
         return best_exact
 
-    # Nivel 2: todos los tokens del nombre/alias contiguos en el texto.
-    text_tokens = norm.split()
     best_tokens: Ingredient | None = None
-    for item in prepared:
-        if any(
-            _tokens_contiguous(text_tokens, candidate)
-            for candidate in item.token_forms
-        ) and _better(item.row, best_tokens):
-            best_tokens = item.row
+    for form in forms:
+        text_tokens = form.split()
+        for item in prepared:
+            if any(
+                _tokens_contiguous(text_tokens, candidate)
+                for candidate in item.token_forms
+            ) and _better(item.row, best_tokens):
+                best_tokens = item.row
     return best_tokens
 
 

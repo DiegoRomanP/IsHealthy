@@ -208,3 +208,166 @@ def test_parse_skips_weight_line_when_inferring_brand() -> None:
     assert result.name == "Granola Natural"
     assert result.brand is None
     assert result.front_claims == ("natural",)
+
+
+def test_parse_leche_gloria_multicolumn_vertical_table() -> None:
+    lines = [
+        _line("Informacion nutricional"),
+        _line("Tamao de Porción: 100g para 200 mL diluido."),
+        _line("100 mL"),
+        _line("100 g"),
+        _line("%RD"),
+        _line("Energia (kcal/kJ)"),
+        _line("131/546"),
+        _line("Grasa saturada (g)"),
+        _line("2.4"),
+        _line("4.8"),
+        _line("24%"),
+        _line("Sodio (mg)"),
+        _line("65"),
+        _line("131"),
+        _line("7%"),
+        _line("Azúcares totales (g)"),
+        _line("0"),
+        _line("0"),
+        _line("Azúcares añadidos (g)"),
+        _line("0"),
+        _line("0"),
+        _line("Proteinas (g)"),
+        _line("3.0"),
+        _line("6.0"),
+        _line("12%"),
+        _line("Ingredientes: leche fluida, fosfato disodico (SIN 339(ii)), carragenano (SIN 407)."),
+        _line("Hecho en Peru"),
+    ]
+    result = parse_ocr_label(lines)
+
+    assert result.name == "Producto escaneado (reverso)"
+    assert result.brand is None
+    assert result.nutrition.serving_size == "100 g"
+    assert result.nutrition.calories_kcal == Decimal("131")
+    assert result.nutrition.saturated_fat_g == Decimal("4.8")
+    assert result.nutrition.sodium_mg == Decimal("131")
+    assert result.nutrition.sugars_g == Decimal("0")
+    assert result.nutrition.added_sugars_g == Decimal("0")
+    assert result.nutrition.protein_g == Decimal("6.0")
+    assert result.ingredients == (
+        "leche fluida",
+        "fosfato disodico (SIN 339(ii))",
+        "carragenano (SIN 407)",
+    )
+
+
+def test_parse_rellenitas_clipped_header_and_bilingual_stop() -> None:
+    lines = [
+        _line("NUTRICION/NUTRITION FACTS"),
+        _line("Porciones/Servings"),
+        _line("Cantidades por porcion"),
+        _line(": harina de trigo fortificada, azucar, grasa vegetal, sal,"),
+        _line("emulsionante (lecitina de soya), colorante caramelo clase IV."),
+        _line("INGREDIENTS: enriched wheat flour, sugar, vegetable fat."),
+        _line("CONSERVAR en lugar fresco y seco."),
+    ]
+    result = parse_ocr_label(lines)
+
+    assert result.name == "Producto escaneado (reverso)"
+    assert result.ingredients == (
+        "harina de trigo fortificada",
+        "azucar",
+        "grasa vegetal",
+        "sal",
+        "emulsionante (lecitina de soya)",
+        "colorante caramelo clase IV",
+    )
+
+
+def test_parse_clipped_ingredient_line_by_anchor_words_and_latam_stop_markers() -> None:
+    lines = [
+        _line("DECLARACIÓN NUTRIMENTAL"),
+        _line("harina de trigo, azucar, grasa vegetal, sal, emulsionante, colorante"),
+        _line("ELABORADO EN Colombia. D.R. © 2026 Marca"),
+    ]
+    result = parse_ocr_label(lines)
+
+    assert result.name == "Producto escaneado (reverso)"
+    assert result.ingredients == (
+        "harina de trigo",
+        "azucar",
+        "grasa vegetal",
+        "sal",
+        "emulsionante",
+        "colorante",
+    )
+
+
+def test_parse_latam_stop_markers_trim_inline_tail() -> None:
+    cases = [
+        ("Ingredientes: avena, sal. COMPOSICIÓN CENTESIMAL: proteina", ("avena", "sal")),
+        ("Ingredientes: avena, sal. INFORMACIÓN AL CONSUMIDOR 0800", ("avena", "sal")),
+        ("Ingredientes: avena, sal. CONSUMIR antes de", ("avena", "sal")),
+        ("Ingredientes: avena, sal. BEST BEFORE 2027", ("avena", "sal")),
+        ("Ingredientes: avena, sal. BEST BEF 2027", ("avena", "sal")),
+        ("Ingredientes: avena, sal. D.R. Marca", ("avena", "sal")),
+        ("Ingredientes: avena, sal © Marca", ("avena", "sal")),
+        ("Ingredientes: avena, sal. CONSERVAR en lugar seco", ("avena", "sal")),
+        ("Ingredientes: avena, sal. HECHO EN Mexico", ("avena", "sal")),
+        ("Ingredientes: avena, sal. ELABORADO EN Peru", ("avena", "sal")),
+        ("Ingredientes: avena, sal. DECLARACIÓN NUTRIMENTAL", ("avena", "sal")),
+    ]
+    for raw, expected in cases:
+        assert parse_ocr_label([_line(raw)]).ingredients == expected
+
+
+def test_parse_coca_cola_nom051_inline_middot_and_ocr_o_zero() -> None:
+    lines = [
+        _line("Nueva mezcla de edulcorantes"),
+        _line("POR 100 ml: CONTENIDO ENERGÉTICO 30 kcal · PROTEÍNAS O g · GRASAS SATURADAS O g"),
+        _line("FIBRA DIETÉTICA O g • AZÚCARES AÑADIDOS 7.5 g • SODIO 15 mg"),
+        _line("Ingredientes: agua carbonatada, azucar, colorante caramelo IV. D.R. © Coca"),
+    ]
+    result = parse_ocr_label(lines)
+
+    assert result.name == "Producto escaneado (reverso)"
+    assert result.nutrition.serving_size == "100 ml"
+    assert result.nutrition.calories_kcal == Decimal("30")
+    assert result.nutrition.protein_g == Decimal("0")
+    assert result.nutrition.saturated_fat_g == Decimal("0")
+    assert result.nutrition.fiber_g == Decimal("0")
+    assert result.nutrition.added_sugars_g == Decimal("7.5")
+    assert result.nutrition.sodium_mg == Decimal("15")
+    assert result.ingredients == (
+        "agua carbonatada",
+        "azucar",
+        "colorante caramelo IV",
+    )
+
+
+def test_parse_single_line_energy_kcal_kj_slash_and_single_column_default() -> None:
+    lines = [
+        _line("Leche Entera"),
+        _line("100 mL"),
+        _line("100 g"),
+        _line("Energia (kcal/kJ) 131/546"),
+        _line("Grasa saturada (g)"),
+        _line("2.4"),
+        _line("4.8"),
+        _line("24%"),
+    ]
+    result = parse_ocr_label(lines)
+
+    assert result.name == "Leche Entera"
+    assert result.nutrition.calories_kcal == Decimal("131")
+    assert result.nutrition.saturated_fat_g == Decimal("2.4")
+
+
+def test_parse_skips_boilerplate_name_and_keeps_real_name_if_present() -> None:
+    lines = [
+        _line("Informacion"),
+        _line("Nutricional"),
+        _line("Galletas Clasicas"),
+        _line("Ingredientes: harina de trigo, sal"),
+    ]
+    result = parse_ocr_label(lines)
+
+    assert result.name == "Galletas Clasicas"
+    assert result.brand is None
