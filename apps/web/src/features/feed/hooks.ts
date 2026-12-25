@@ -7,16 +7,22 @@ import {
   type QueryKey,
 } from '@tanstack/react-query';
 import { api } from '../../services/api';
-import type { FeedResponse, LikeResponse, Post, PostResponse } from '../../services/schemas';
+import type {
+  FeedResponse,
+  LikeResponse,
+  Post,
+  PostResponse,
+  PostType,
+} from '../../services/schemas';
 
-/** Feed con scroll infinito: cursor keyset, staleTime 30 s. */
-export function useFeed() {
+export function useFeed(postType?: PostType) {
   return useInfiniteQuery({
-    queryKey: ['feed'],
+    queryKey: ['feed', postType ?? 'all'],
     queryFn: ({ pageParam }) =>
       api.getFeed({
         cursor: pageParam === null ? undefined : pageParam,
         limit: 20,
+        post_type: postType,
       }),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.next_cursor,
@@ -38,13 +44,19 @@ interface LikeToggleContext {
   prev: LikeState | null;
 }
 
-function readLikeState(queryClient: ReturnType<typeof useQueryClient>, postId: string): LikeState | null {
+function readLikeState(
+  queryClient: ReturnType<typeof useQueryClient>,
+  postId: string,
+): LikeState | null {
   const detail = queryClient.getQueryData<PostResponse>(['post', postId]);
   if (detail !== undefined) {
     return { liked_by_me: detail.post.liked_by_me, likes_count: detail.post.likes_count };
   }
-  const feed = queryClient.getQueryData<InfiniteData<FeedResponse, string | null>>(['feed']);
-  if (feed !== undefined) {
+  const feeds = queryClient.getQueriesData<InfiniteData<FeedResponse, string | null>>({
+    queryKey: ['feed'],
+  });
+  for (const [, feed] of feeds) {
+    if (feed === undefined) continue;
     for (const page of feed.pages) {
       const post = page.posts.find((item) => item.id === postId);
       if (post !== undefined) {
@@ -85,13 +97,6 @@ function writeLikeState(
   }
 }
 
-/**
- * Like/unlike con optimistic update (feed + detalle) y rollback por post en error.
- * Cada post tiene su propia instancia de hook/mutación (postId en mutationKey),
- * de modo que likes concurrentes en posts distintos no comparten estado pending
- * ni se pisan entre sí. Al confirmar se escribe la respuesta autoritativa y al
- * terminar se invalida ['feed'] para reconciliar con el servidor.
- */
 export function useLikeToggle(postId?: string) {
   const queryClient = useQueryClient();
 
@@ -148,7 +153,6 @@ interface DeletePostContext {
   previous: Array<[QueryKey, InfiniteData<FeedResponse, string | null> | undefined]>;
 }
 
-/** Borra un post propio con actualización optimista del feed y rollback en error. */
 export function useDeletePost() {
   const queryClient = useQueryClient();
 

@@ -10,6 +10,7 @@ vi.mock('../services/api', () => ({
   api: {
     uploadImage: vi.fn(),
     createPost: vi.fn(),
+    searchProducts: vi.fn(),
   },
   getImageUrl: vi.fn(() => null),
 }));
@@ -20,6 +21,7 @@ vi.mock('../lib/image', () => ({
 
 const uploadImage = vi.mocked(api.uploadImage);
 const createPost = vi.mocked(api.createPost);
+const searchProducts = vi.mocked(api.searchProducts);
 
 const createdPost: Post = {
   id: 'post_1',
@@ -34,13 +36,13 @@ const createdPost: Post = {
   created_at: '2026-12-17T00:00:00Z',
 };
 
-function renderCompose() {
+function renderCompose(state?: unknown) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/compose']}>
+      <MemoryRouter initialEntries={[{ pathname: '/compose', state }]}>
         <ComposePage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -61,6 +63,18 @@ async function selectImage(container: HTMLElement): Promise<void> {
 describe('ComposePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    searchProducts.mockResolvedValue({
+      products: [
+        {
+          id: 'alt_1',
+          name: 'Arroz Integral Orgánico 100%',
+          brand: 'Tierra Viva',
+          score: 74,
+          classification: 'saludable',
+        },
+      ],
+      next_cursor: null,
+    });
   });
 
   it('valida el request antes de subir la imagen', async () => {
@@ -128,5 +142,45 @@ describe('ComposePage', () => {
       expect(screen.getByRole('alert').textContent).toContain('Imagen demasiado grande');
     });
     expect(createPost).not.toHaveBeenCalled();
+  });
+
+  it('precarga post_type desde route state y envía alternativa seleccionada', async () => {
+    createPost.mockResolvedValueOnce({ post: { ...createdPost, post_type: 'misleading_claim' } });
+
+    renderCompose({
+      product: {
+        id: 'arroz_1',
+        name: 'Arroz Integral Premium',
+        brand: 'Molino Falso',
+        score: 31,
+        classification: 'no_saludable',
+      },
+      post_type: 'misleading_claim',
+    });
+
+    const typeSelect = screen.getByLabelText('Tipo de publicación') as HTMLSelectElement;
+    expect(typeSelect.value).toBe('misleading_claim');
+
+    await waitFor(() => {
+      expect(screen.getByText(/Arroz Integral Orgánico 100%/)).not.toBeNull();
+    });
+
+    fireEvent.change(screen.getByLabelText('Alternativa más saludable (opcional)'), {
+      target: { value: 'alt_1' },
+    });
+    fireEvent.change(screen.getByLabelText('¿Qué quieres compartir?'), {
+      target: { value: 'Alerta de etiqueta engañosa' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Publicar/i }));
+
+    await waitFor(() => {
+      expect(createPost).toHaveBeenCalledWith(
+        expect.objectContaining({
+          product_id: 'arroz_1',
+          post_type: 'misleading_claim',
+          alternative_product_id: 'alt_1',
+        }),
+      );
+    });
   });
 });

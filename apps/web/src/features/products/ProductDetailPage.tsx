@@ -2,10 +2,19 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/backend';
+import {
+  NOVA_LABELS,
+  VERIFICATION_LABELS,
+  VERIFICATION_TONES,
+  novaTone,
+} from '../../lib/badges';
 import { NUTRITION_ROWS } from '../../lib/nutrition';
 import { classificationLabels, classificationTones } from '../../lib/score';
 import { timeAgo } from '../../lib/format';
 import { Card, EmptyState, PageSpinner, ScoreGauge } from '../../components/ui';
+import ClaimAlertsCard from '../analyze/ClaimAlertsCard';
+import AlternativesList from './AlternativesList';
+import VerificationPanel from './VerificationPanel';
 
 export default function ProductDetailPage(): JSX.Element {
   const { id } = useParams<{ id: string }>();
@@ -60,13 +69,27 @@ function ProductDetail({ productId }: { productId: string }): JSX.Element {
             <span className="muted">Sin score todavía</span>
           )}
           <div className="analyze-result__summary">
-            {product.classification !== null ? (
-              <span
-                className={`classification classification--${classificationTones[product.classification]}`}
-              >
-                {classificationLabels[product.classification]}
-              </span>
-            ) : null}
+            <div className="badge-row">
+              {product.classification !== null ? (
+                <span
+                  className={`classification classification--${classificationTones[product.classification]}`}
+                >
+                  {classificationLabels[product.classification]}
+                </span>
+              ) : null}
+              {product.nova_group != null ? (
+                <span className={`meta-pill meta-pill--${novaTone(product.nova_group)}`}>
+                  {NOVA_LABELS[product.nova_group] ?? `NOVA ${product.nova_group}`}
+                </span>
+              ) : null}
+              {product.verification_status !== undefined ? (
+                <span
+                  className={`meta-pill meta-pill--${VERIFICATION_TONES[product.verification_status]}`}
+                >
+                  {VERIFICATION_LABELS[product.verification_status]}
+                </span>
+              ) : null}
+            </div>
             <h2 className="analyze-result__product">
               {product.name}
               {product.brand !== null ? <span className="muted"> · {product.brand}</span> : null}
@@ -77,6 +100,8 @@ function ProductDetail({ productId }: { productId: string }): JSX.Element {
             </p>
           </div>
         </header>
+
+        <ClaimAlertsCard alerts={product.claim_alerts} />
 
         <section className="analyze-section" aria-label="Información nutricional">
           <h3>
@@ -117,6 +142,13 @@ function ProductDetail({ productId }: { productId: string }): JSX.Element {
             </ul>
           </section>
         ) : null}
+
+        <VerificationPanel
+          productId={product.id}
+          initialStatus={product.verification_status}
+        />
+
+        <AlternativesList productId={product.id} currentScore={product.score} />
       </Card>
     </>
   );

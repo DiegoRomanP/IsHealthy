@@ -1,15 +1,18 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, EmptyState, PageSpinner, Spinner } from '../../components/ui';
 import { useAuth } from '../../hooks/useAuth';
 import { useInView } from '../../hooks/useInView';
 import { errorMessage } from '../../services/backend';
 import type { Post } from '../../services/schemas';
+import FeedFilters, { type FeedFilterValue } from './FeedFilters';
 import { useDeletePost, useFeed } from './hooks';
 import PostCard from './PostCard';
 
-/** Feed con scroll infinito (IntersectionObserver sobre el sentinel). */
 export default function FeedPage(): JSX.Element {
-  const feed = useFeed();
+  const [filter, setFilter] = useState<FeedFilterValue>('all');
+  const postType = filter === 'all' ? undefined : filter;
+  const feed = useFeed(postType);
   const { user } = useAuth();
   const deletePost = useDeletePost();
 
@@ -26,10 +29,6 @@ export default function FeedPage(): JSX.Element {
     }
   });
 
-  if (feed.isPending) {
-    return <PageSpinner label="Cargando feed…" />;
-  }
-
   return (
     <>
       <div className="page-header">
@@ -38,12 +37,15 @@ export default function FeedPage(): JSX.Element {
           ＋ Publicar
         </Link>
       </div>
+      <FeedFilters value={filter} onChange={setFilter} />
       {deletePost.isError ? (
         <p className="form-error" role="alert">
           {errorMessage(deletePost.error)}
         </p>
       ) : null}
-      {feed.isError ? (
+      {feed.isPending ? (
+        <PageSpinner label="Cargando feed…" />
+      ) : feed.isError ? (
         <EmptyState
           emoji="⚠️"
           title="No se pudo cargar el feed"
@@ -53,12 +55,22 @@ export default function FeedPage(): JSX.Element {
       ) : posts.length === 0 ? (
         <EmptyState
           emoji="🥗"
-          title="Aún no hay publicaciones"
-          description="Analiza un producto y comparte el resultado con la comunidad."
+          title={
+            filter === 'all'
+              ? 'Aún no hay publicaciones'
+              : 'No hay publicaciones en esta categoría'
+          }
+          description="Analiza un producto y comparte alertas o alternativas con la comunidad."
           action={
-            <Link to="/analyze" className="btn btn--primary btn--sm">
-              Analizar un producto
-            </Link>
+            filter === 'all' ? (
+              <Link to="/analyze" className="btn btn--primary btn--sm">
+                Analizar un producto
+              </Link>
+            ) : (
+              <Button variant="secondary" size="sm" onClick={() => setFilter('all')}>
+                Ver todas
+              </Button>
+            )
           }
         />
       ) : (

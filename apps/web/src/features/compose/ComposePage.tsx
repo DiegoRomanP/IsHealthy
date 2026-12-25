@@ -1,31 +1,51 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useId, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/backend';
-import { createPostRequestSchema, productRefSchema, type CreatePostRequest, type ProductRef } from '../../services/schemas';
+import {
+  createPostRequestSchema,
+  postTypeSchema,
+  productRefSchema,
+  type CreatePostRequest,
+  type PostType,
+  type ProductRef,
+} from '../../services/schemas';
+import { POST_TYPE_LABELS } from '../../lib/badges';
 import { firstIssueMessage, safeParse } from '../../lib/forms';
 import { compressToWebP } from '../../lib/image';
 import { Button, Card, ScoreBadge, Textarea } from '../../components/ui';
 
-/** Lee el producto precargado desde location.state (viene de "Publicar al feed"). */
+const POST_TYPE_OPTIONS: readonly PostType[] = [
+  'discovery',
+  'warning',
+  'misleading_claim',
+  'alternative',
+  'review',
+];
+
 function readProductRef(state: unknown): ProductRef | null {
   if (typeof state !== 'object' || state === null) return null;
   return safeParse(productRefSchema, (state as Record<string, unknown>).product);
 }
 
-/**
- * Crear publicación: texto (≤2000), imagen opcional y producto analizado
- * opcional (precargado desde /analyze). ≥1 de los tres, como en el contrato.
- */
+function readPostType(state: unknown): PostType {
+  if (typeof state !== 'object' || state === null) return 'discovery';
+  return safeParse(postTypeSchema, (state as Record<string, unknown>).post_type) ?? 'discovery';
+}
+
 export default function ComposePage(): JSX.Element {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const postTypeId = useId();
+  const altProductId = useId();
 
   const [selectedProduct, setSelectedProduct] = useState<ProductRef | null>(() =>
     readProductRef(location.state),
   );
+  const [postType, setPostType] = useState<PostType>(() => readPostType(location.state));
+  const [alternativeId, setAlternativeId] = useState('');
   const [content, setContent] = useState('');
   const [image, setImage] = useState<Blob | null>(null);
   const [uploadedImageId, setUploadedImageId] = useState<string | null>(null);
@@ -33,7 +53,12 @@ export default function ComposePage(): JSX.Element {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Preview con cleanup de objectURL (efecto puro, compatible con StrictMode).
+  const productsQuery = useQuery({
+    queryKey: ['products', 'compose-options'],
+    queryFn: () => api.searchProducts({ limit: 30 }),
+    staleTime: 60_000,
+  });
+
   useEffect(() => {
     if (image === null) {
       setPreviewUrl(null);
@@ -53,18 +78,17 @@ export default function ComposePage(): JSX.Element {
   });
 
   function applyImage(nextImage: Blob | null): void {
-    // Cambiar/quitar la imagen invalida el image_id ya subido.
     setUploadedImageId(null);
     setImage(nextImage);
   }
 
   function handleFile(event: ChangeEvent<HTMLInputElement>): void {
     const file = event.target.files?.[0];
-    event.target.value = ''; // permite re-seleccionar el mismo archivo
+    event.target.value = '';
     if (file === undefined) return;
     compressToWebP(file)
       .then(applyImage)
-      .catch(() => applyImage(file)); // sin soporte WebP: usa el original
+      .catch(() => applyImage(file));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -74,12 +98,12 @@ export default function ComposePage(): JSX.Element {
     setSubmitting(true);
     try {
       const trimmed = content.trim();
-      // Valida el request ANTES de subir la imagen. El placeholder 'pending'
-      // permite que un post solo-imagen pase la regla “al menos uno de tres”.
       const precheck = createPostRequestSchema.safeParse({
         content: trimmed === '' ? undefined : trimmed,
         image_id: uploadedImageId ?? (image !== null ? 'pending' : undefined),
         product_id: selectedProduct?.id,
+        post_type: postType,
+        alternative_product_id: alternativeId !== '' ? alternativeId : undefined,
       });
       if (!precheck.success) {
         setFormError(firstIssueMessage(precheck.error));
@@ -90,13 +114,15 @@ export default function ComposePage(): JSX.Element {
       if (image !== null && imageId === null) {
         const upload = await api.uploadImage(image);
         imageId = upload.image_id;
-        setUploadedImageId(imageId); // reintentos reutilizan este image_id
+        setUploadedImageId(imageId);
       }
 
       const parsed = createPostRequestSchema.safeParse({
         content: trimmed === '' ? undefined : trimmed,
         image_id: imageId,
         product_id: selectedProduct?.id,
+        post_type: postType,
+        alternative_product_id: alternativeId !== '' ? alternativeId : undefined,
       });
       if (!parsed.success) {
         setFormError(firstIssueMessage(parsed.error));
@@ -113,8 +139,10 @@ export default function ComposePage(): JSX.Element {
 
   const shownError =
     formError ?? (createPost.isError ? errorMessage(createPost.error) : null);
-
   const canPublish = content.trim() !== '' || image !== null || selectedProduct !== null;
+  const candidateAlternatives = (productsQuery.data?.products ?? []).filter(
+    (item) => item.id !== selectedProduct?.id,
+  );
 
   return (
     <>
@@ -123,6 +151,26 @@ export default function ComposePage(): JSX.Element {
       </div>
       <Card className="compose-form">
         <form onSubmit={handleSubmit} noValidate>
+          <div className="field">
+            <label className="field__label" htmlFor={postTypeId}>
+              Tipo de publicación
+            </label>
+            <select
+              id={postTypeId}
+              className="field__input field__select"
+              value={postType}
+              onChange={(event) => {
+                const parsed = safeParse(postTypeSchema, event.target.value);
+                if (parsed !== null) setPostType(parsed);
+              }}
+            >
+              {POST_TYPE_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {POST_TYPE_LABELS[option]}
+                </option>
+              ))}
+            </select>
+          </div>
           <Textarea
             label="¿Qué quieres compartir?"
             rows={4}
@@ -152,6 +200,26 @@ export default function ComposePage(): JSX.Element {
               </button>
             </div>
           ) : null}
+          <div className="field">
+            <label className="field__label" htmlFor={altProductId}>
+              Alternativa más saludable (opcional)
+            </label>
+            <select
+              id={altProductId}
+              className="field__input field__select"
+              value={alternativeId}
+              onChange={(event) => setAlternativeId(event.target.value)}
+            >
+              <option value="">Sin alternativa seleccionada</option>
+              {candidateAlternatives.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                  {item.brand !== null ? ` · ${item.brand}` : ''}
+                  {item.score !== null ? ` (Score ${item.score})` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="compose-media">
             <label className="btn btn--secondary btn--sm">
               📷 {image === null ? 'Agregar imagen' : 'Cambiar imagen'}
