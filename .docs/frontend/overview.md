@@ -8,9 +8,9 @@ Documentación del estado actual de los clientes en el monorepo (`apps/web`, `ap
 
 | Área | Tecnología | Características clave |
 |---|---|---|
-| **Web (`apps/web`)** | React 18 + Vite 6 + TypeScript 5.7 | React Router v6, TanStack Query v5, Zod v3, Vitest + Testing Library + JSDOM. |
-| **Móvil (`apps/mobile`)** | React Native 0.76 + Expo SDK 52 + Expo Router v4 | `expo-camera`, `expo-image-picker`, `expo-image-manipulator`, `expo-image`, TanStack Query v5, Zod v3. |
-| **Contratos (`packages/shared`)** | Workspace pnpm (`@isfitness/shared`) | Pendiente de unificar los schemas Zod hoy duplicados en `apps/web/src/services/schemas.ts` y `apps/mobile/src/services/schemas.ts`. |
+| **Web (`apps/web`)** | React 18 + Vite 6 + TypeScript 5.7 | PWA nativa (`manifest.webmanifest` + `sw.js`), React Router v6, TanStack Query v5, Zod v3, Vitest + Testing Library + JSDOM. |
+| **Móvil (`apps/mobile`)** | React Native 0.76 + Expo SDK 52 + Expo Router v4 | `expo-camera` (con escaneo nativo `onBarcodeScanned`), `expo-image-picker`, `expo-image-manipulator`, `expo-image`, TanStack Query v5, Zod v3. |
+| **Contratos (`packages/shared`)** | Workspace pnpm (`@isfitness/shared`) | Fuente única de verdad para schemas Zod v2, tipos TypeScript y `DEFAULT_RECOGNITION_DISCLAIMER`, consumida por `apps/web` y `apps/mobile`. |
 
 ---
 
@@ -41,13 +41,22 @@ src/
 ### Autenticación
 - `POST /api/v1/auth/register` y `POST /api/v1/auth/login` devuelven `{ user, token }` (JWT Bearer, expiración 7 días).
 - **Web:** persiste el token en `localStorage`; interceptor global limpia sesión ante `401`.
-- **Móvil:** persiste el token vía `AsyncStorage` a través de `src/services/token.ts` (planificada migración a `expo-secure-store`).
+- **Móvil:** persiste el token vía `src/services/token.ts` con `tryEnableSecureStore()` (carga dinámica segura de `expo-secure-store` en runtime y fallback automático a `AsyncStorage`); interceptor global `401` integrado en `useAuth`.
 
-### Análisis de Envase
-1. El usuario elige foto desde galería o cámara (`CameraCapture` con WebRTC en web; `CameraView` de `expo-camera` en móvil).
-2. El cliente comprime y redimensiona a **WebP** (máx. 1600 px, calidad 80, límite 8 MB) antes de subir.
-3. Envía `multipart/form-data` (`image`) a `POST /api/v1/analysis`.
-4. Muestra `ScoreGauge` (0–100), clasificación (`saludable`, `moderado`, `no_saludable`), lista de ingredientes, tabla nutricional por porción y `warnings[]`, con acción directa **"Publicar al feed"** hacia `/compose`.
+### Análisis de Envase (v2)
+1. El usuario elige foto desde galería/cámara o introduce/escanea el código de barras (`BarcodeScanner` con `BarcodeDetector` en web; `onBarcodeScanned` en `expo-camera` en móvil).
+2. El cliente comprime a **WebP** (máx. 1600 px, calidad 80, límite 8 MB) y envía `multipart/form-data` (`image`, `barcode?`, `force_ocr?`) a `POST /api/v1/analysis`.
+3. Ante coincidencias visuales o por código de barras, se muestra de forma obligatoria un **banner de advertencia de posible error** (`VisualMatchBanner` en web, `VisualDisclaimerBanner` en móvil) con nivel de confianza, selector de candidatos y acciones explícitas **"Sí, es este producto"** (`POST /analysis/jobs/{id}/confirm`) y **"No es este / Escanear ingredientes"** (`force_ocr: true`).
+4. Muestra `ScoreGauge` (0–100), clasificación, badge **NOVA 1–4**, estado de verificación comunitaria, `ClaimAlertsCard` (contradicciones entre promesas frontales e ingredientes), lista completa de ingredientes (vigilados y no vigilados), nutrición por porción y `warnings[]`, con acción directa **"Publicar alerta al feed"** que preselecciona `post_type` (`misleading_claim` / `warning` / `discovery`).
+
+### Red Social de Alertas, Verificación y Alternativas
+- **Feed (`FeedFilters` / chips móviles):** filtrado por `post_type` (`Todas`, `Alertas`, `Engañosos`, `Alternativas`, `Reseñas`), badge de tipo en `PostCard` y tarjeta embebida de alternativa más saludable (`alternative_product`).
+- **Compose:** selector de `post_type` y selector opcional de alternativa más saludable.
+- **Detalle de producto:** `ClaimAlertsCard`, badge NOVA, panel de verificación comunitaria (`POST /products/{id}/verify`: confirmar etiqueta, error de OCR, fórmula cambió, producto equivocado) y listado de alternativas saludables (`GET /products/{id}/alternatives`).
+
+### PWA y Responsive (Web)
+- `public/manifest.webmanifest`, `public/icon.svg` y `public/sw.js` (cache-first para estáticos, network-first para navegación, exclusión explícita de `/api/`).
+- Navbar responsive compacto en móviles (`< 640px` oculta `@username` y usa `overflow-x: clip` en header), validado sin overflow horizontal en `375x812` tanto en `/` como en `/analyze`.
 
 ### Modo Mock
 Ambos clientes soportan desarrollo desacoplado sin backend:

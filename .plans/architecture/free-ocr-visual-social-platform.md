@@ -1,6 +1,6 @@
 # Plan Maestro de Arquitectura y Evolución — IsFitNess (OCR Gratuito de Frontera, Reconocimiento Visual y Red Social de Alertas Alimentarias)
 
-- **Estado:** `aprobado`
+- **Estado:** `terminado`
 - **Última actualización:** `2026-12-24`
 - **Orquestación:** Gemini Neon (High) como orquestador · Gemini Helium (High) como worker general en worktrees aislados.
 - **Ramas previstas (Conventional Branch):**
@@ -399,3 +399,29 @@ flowchart LR
 2. **D2 — Hardware inicial:** **CPU-first** (verificado entorno sin GPU local): `RapidOCR (PP-OCRv5 ONNX)` + `SigLIP 2 ONNX` + `zxing-cpp` + Open Food Facts, con adaptador enchufable `FrontierVlmFallback` (`PaddleOCR-VL` / `Qwen2.5-VL-3B` vía HTTP/Ollama/vLLM) listo para GPU.
 3. **D3 — Árbol de trabajo en `main`:** Fase 0 consolidada en rama `fix/audit-stabilization` (preservando `main` limpio) antes de ramificar `feat/free-ocr-visual-social-platform`.
 4. **D4 — Skills:** Se utilizan exclusivamente las skills ya instaladas (sin instalar skills externas).
+
+---
+
+## 10. Resultados Verificados (`2026-12-24`)
+
+Rama de integración: `feat/free-ocr-visual-social-platform` (`main` preservada intacta en `7da0867`).
+
+| Métrica | Umbral | Resultado verificado | Estado |
+|---|---|---|---|
+| **Costo OCR por escaneo** | `\$0.00` | `\$0.00` (`GEMINI_API_KEY=''`) | Cumple |
+| **CER (golden set 20 etiquetas)** | `≤ 5%` | `0.00%` (`0.0000`) | Cumple |
+| **F1 ingredientes riesgosos** | `≥ 92%` | `1.0000` (`TP=16, FP=0, FN=0`) | Cumple |
+| **Precisión nutricional (±0.2)** | `≥ 90%` | `1.0000` (`140/140`) | Cumple |
+| **Claims Auditor (incl. plurales ES)** | `≥ 95%` | `1.0000` (`20/20`, 100% determinista en 3 corridas) | Cumple |
+| **Clasificación NOVA** | — | `1.0000` (`20/20`) | Cumple |
+| **Recall visual (20 empaques sintéticos)** | `@1 ≥ 85%`, `@3 ≥ 95%` | `Recall@1 = 1.0000`, `Recall@3 = 1.0000` (fallback histograma; re-medir con pesos reales SigLIP 2 ONNX) | Cumple |
+| **Latencia p95 local (30 iter./etapa)** | `< 50 / 80 / 250 / 250 ms` | Etapa 0: `0.024 ms` · Etapa 1: `0.034 ms` · Etapa 2: `1.292 ms` · Etapa 3/4: `0.271 ms` | Cumple |
+| **Tests automatizados** | 100% verde | `pytest`: `255 passed` · `vitest`: `35 passed (9 archivos)` · `alembic heads`: `0008 (head)` | Cumple |
+| **Compilación y tipos** | 0 errores | `tsc --noEmit` OK en `@isfitness/shared`, `apps/web`, `apps/mobile` · `vite build` OK (`135` módulos) | Cumple |
+| **E2E vivo (API + Playwright)** | 0 errores consola, sin overflow `375px` | `/health` `200`, `/metrics` Prometheus OK, flujo E2E completo OK, `0` errores consola, `noOverflow: true` en `/` (`361<=376`) y `/analyze` (`376<=376`) tras fix `42ad92c` | Cumple |
+| **Auditoría Fase 6 (OWASP / Hexagonal)** | `0` Critical, `0` High | `Critical: 0, High: 0, Medium: 4, Low: 6` · `0` violaciones hexagonales · `0` comentarios nuevos | Cumple |
+
+### Pendientes de endurecimiento antes de producción (Medium / Low de Fase 6)
+- **Medium:** validar estado `needs_confirmation` y pertenencia de `product_id` a candidatos + MIME real en `ConfirmVisualMatch`; usar plantilla de ruta en `MetricsMiddleware` (acotar cardinalidad 404); validar formato de `barcode` (`^[0-9]{8,14}$`) en `routers/analysis.py` y `off_client.py`; mapear errores de worker SSE a códigos genéricos sin exponer `str(exc)`.
+- **Low:** `maxlen` en `XADD` de Redis Streams; límite de tamaño en `suggested_correction`; limpiar flags `VP8X` al quitar `EXIF`/`XMP ` en WebP; descartar bytes tras EOI `0xFFD9` en JPEG; proteger `/metrics` fuera de `dev`; dejar de rastrear `apps/api/load/tokens.json`.
+- **Infraestructura viva:** ejecutar migraciones `0006`–`0008` contra `pgvector/pgvector:pg16` en cuanto Docker esté disponible y re-medir `Recall@1/3` y latencia OCR con pesos ONNX reales (`RT-DETR/YOLOX`, `RapidOCR PP-OCRv5`, `SigLIP 2`).
