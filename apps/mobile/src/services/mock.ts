@@ -1,12 +1,24 @@
 import { z } from 'zod';
-import { ApiError, type ApiBackend, type ImageInput, type ListParams, type SearchParams } from './backend';
+import {
+  ApiError,
+  type AnalyzeImageOptions,
+  type ApiBackend,
+  type FeedParams,
+  type ImageInput,
+  type ListParams,
+  type SearchParams,
+} from './backend';
 import { base64UrlDecode, base64UrlEncode } from './base64';
 import { getToken } from './token';
 import {
+  DEFAULT_RECOGNITION_DISCLAIMER,
+  alternativesResponseSchema,
+  analysisJobSchema,
   analysisResponseSchema,
   authResponseSchema,
   commentResponseSchema,
   commentsResponseSchema,
+  confirmVisualMatchRequestSchema,
   createCommentRequestSchema,
   createPostRequestSchema,
   feedResponseSchema,
@@ -18,9 +30,12 @@ import {
   productResponseSchema,
   productsResponseSchema,
   registerRequestSchema,
+  verificationSummarySchema,
+  verifyProductRequestSchema,
 } from './schemas';
 import type {
   Analysis,
+  AnalysisJob,
   Classification,
   Comment,
   Nutrition,
@@ -28,32 +43,20 @@ import type {
   ProductDetail,
   ProductRef,
   User,
+  VerificationStatus,
+  VerificationVerdict,
+  VisualCandidate,
 } from './schemas';
-
-/**
- * Mock in-memory del contrato completo (.docs/backend/api.md). Misma interfaz y shapes
- * que el cliente HTTP real (y que el mock del web): toda respuesta se valida
- * con los schemas Zod.
- *
- * - No persiste entre reinicios (salvo el token en AsyncStorage, que queda
- *   huérfano → 401 limpio).
- * - Login: usuarios sembrados con contraseña demo; un email desconocido crea
- *   un usuario efímero para que la demo sea usable sin registro.
- * - Adaptaciones RN: token async desde AsyncStorage, base64url propio (Hermes
- *   no tiene btoa/atob) y las imágenes se referencian por URI local.
- */
 
 const DEMO_PASSWORD = 'S3creta!2026';
 
-// ---------- utilidades ----------
-
 let idSeq = 0;
-/** id estilo cuid2 (25 chars) para entidades creadas en runtime. */
+
 function cuid(seed: string): string {
   idSeq += 1;
   return `c${seed}${String(idSeq)}`.padEnd(25, 'x').slice(0, 25);
 }
-/** id estilo cuid2 estable (para semillas). */
+
 function stableId(seed: string): string {
   return `c${seed}`.padEnd(25, 'm').slice(0, 25);
 }
@@ -61,6 +64,7 @@ function stableId(seed: string): string {
 function isoAgo(minutes: number): string {
   return new Date(Date.now() - minutes * 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
+
 function isoNow(): string {
   return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
@@ -68,6 +72,7 @@ function isoNow(): string {
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
 async function latency(min = 100, span = 250): Promise<void> {
   await sleep(min + Math.random() * span);
 }
@@ -80,8 +85,6 @@ function parseRequest<S extends z.ZodTypeAny>(schema: S, input: unknown): z.infe
   }
   return result.data;
 }
-
-// ---------- store ----------
 
 const users = new Map<string, User>();
 const registered = new Map<string, { user: User; password: string }>();
@@ -108,9 +111,10 @@ function ref(user: User): { id: string; username: string } {
   return { id: user.id, username: user.username };
 }
 
-// ---------- productos ----------
-
-type SeedProduct = Omit<ProductDetail, 'brand' | 'fingerprint' | 'score' | 'classification' | 'nutrition'> & {
+type SeedProduct = Omit<
+  ProductDetail,
+  'brand' | 'fingerprint' | 'score' | 'classification' | 'nutrition'
+> & {
   brand: string;
   fingerprint: string;
   score: number;
@@ -120,12 +124,101 @@ type SeedProduct = Omit<ProductDetail, 'brand' | 'fingerprint' | 'score' | 'clas
 
 const products: SeedProduct[] = [
   {
+    id: stableId('arrozprem'),
+    name: 'Arroz Integral Premium',
+    brand: 'Molino Dorado',
+    fingerprint: 'sha256:aa11bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff00112233',
+    score: 36,
+    classification: 'no_saludable',
+    barcode: '7790123456789',
+    category: 'cereales',
+    nova_group: 4,
+    front_claims: ['100% integral', 'Fuente de fibra'],
+    claim_alerts: [
+      {
+        code: 'MISLEADING_WHOLE_GRAIN',
+        severity: 'high',
+        claim_detected: '100% integral',
+        evidence: ['harina refinada', 'maltodextrina', 'jarabe de glucosa'],
+        explanation:
+          'Declara ser integral en el frente, pero su ingrediente principal es harina refinada con azúcares añadidos.',
+      },
+    ],
+    verification_status: 'disputed',
+    nutrition: {
+      serving_size: '50 g',
+      calories_kcal: 195,
+      sugars_g: 6.8,
+      added_sugars_g: 5.5,
+      sodium_mg: 260,
+      saturated_fat_g: 1.4,
+      fiber_g: 1.8,
+      protein_g: 3.1,
+    },
+    warnings: [
+      {
+        type: 'claim',
+        code: 'MISLEADING_WHOLE_GRAIN',
+        message: 'Alerta: etiqueta "100% integral" contradice la lista de ingredientes.',
+      },
+      {
+        type: 'nutrient',
+        code: 'ADDED_SUGARS',
+        message: 'Azúcares añadidos elevados: 5.5 g por porción (umbral saludable: 5 g).',
+      },
+    ],
+    analysis_count: 9,
+    created_at: isoAgo(60 * 24 * 6),
+  },
+  {
+    id: stableId('arrozorg'),
+    name: 'Arroz Integral Orgánico 100%',
+    brand: 'Tierra Noble',
+    fingerprint: 'sha256:bb22cc33dd44ee55ff6600112233445566778899aabbccddeeff001122334455',
+    score: 91,
+    classification: 'saludable',
+    barcode: '7790987654321',
+    category: 'cereales',
+    nova_group: 1,
+    front_claims: ['Grano entero', 'Sin aditivos'],
+    claim_alerts: [],
+    verification_status: 'community_verified',
+    nutrition: {
+      serving_size: '50 g',
+      calories_kcal: 175,
+      sugars_g: 0.4,
+      added_sugars_g: 0,
+      sodium_mg: 5,
+      saturated_fat_g: 0.3,
+      fiber_g: 3.8,
+      protein_g: 4.1,
+    },
+    warnings: [],
+    analysis_count: 14,
+    created_at: isoAgo(60 * 24 * 10),
+  },
+  {
     id: stableId('barrita'),
     name: 'Barrita de cereal Crunchy',
     brand: 'NutriBar',
     fingerprint: 'sha256:9f3c1a7b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0',
     score: 28,
     classification: 'no_saludable',
+    barcode: '7790555111222',
+    category: 'snacks',
+    nova_group: 4,
+    front_claims: ['Energía natural'],
+    claim_alerts: [
+      {
+        code: 'HIDDEN_SUGAR',
+        severity: 'high',
+        claim_detected: 'Energía natural',
+        evidence: ['jarabe de maíz de alta fructosa', 'azúcar'],
+        explanation:
+          'Promete energía natural pero contiene jarabe de maíz de alta fructosa entre sus primeros ingredientes.',
+      },
+    ],
+    verification_status: 'community_verified',
     nutrition: {
       serving_size: '40 g',
       calories_kcal: 180,
@@ -163,6 +256,12 @@ const products: SeedProduct[] = [
     fingerprint: 'sha256:1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c',
     score: 85,
     classification: 'saludable',
+    barcode: '7790333444555',
+    category: 'lacteos',
+    nova_group: 1,
+    front_claims: ['Sin azúcar añadida'],
+    claim_alerts: [],
+    verification_status: 'community_verified',
     nutrition: {
       serving_size: '125 g',
       calories_kcal: 75,
@@ -184,6 +283,12 @@ const products: SeedProduct[] = [
     fingerprint: 'sha256:2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d',
     score: 55,
     classification: 'moderado',
+    barcode: '7790777888999',
+    category: 'bebidas',
+    nova_group: 4,
+    front_claims: ['Hidratación pro'],
+    claim_alerts: [],
+    verification_status: 'unverified',
     nutrition: {
       serving_size: '500 ml',
       calories_kcal: 130,
@@ -211,6 +316,12 @@ const products: SeedProduct[] = [
     fingerprint: 'sha256:3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e',
     score: 62,
     classification: 'moderado',
+    barcode: '7790222333444',
+    category: 'cereales',
+    nova_group: 3,
+    front_claims: ['Con avena'],
+    claim_alerts: [],
+    verification_status: 'unverified',
     nutrition: {
       serving_size: '30 g',
       calories_kcal: 130,
@@ -238,6 +349,12 @@ const products: SeedProduct[] = [
     fingerprint: 'sha256:4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f',
     score: 78,
     classification: 'saludable',
+    barcode: '7790666777888',
+    category: 'suplementos',
+    nova_group: 3,
+    front_claims: ['24g proteína'],
+    claim_alerts: [],
+    verification_status: 'community_verified',
     nutrition: {
       serving_size: '30 g',
       calories_kcal: 115,
@@ -253,22 +370,26 @@ const products: SeedProduct[] = [
     created_at: isoAgo(60 * 24 * 2),
   },
   {
-    // Producto con nutrición parcialmente no declarada: ejercita los nulls
-    // legítimos del contrato (nutritionSchema acepta null desde la revisión).
     id: stableId('snackb'),
     name: 'Snack de frutos rojos BerryBite',
     brand: 'Fruta&Go',
     fingerprint: 'sha256:5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d',
     score: 74,
     classification: 'saludable',
+    barcode: '7790111222333',
+    category: 'snacks',
+    nova_group: 2,
+    front_claims: ['Fruta real'],
+    claim_alerts: [],
+    verification_status: 'unverified',
     nutrition: {
       serving_size: '30 g',
       calories_kcal: 112,
       sugars_g: 8.4,
-      added_sugars_g: null, // no declarado por el fabricante
+      added_sugars_g: null,
       sodium_mg: 60,
       saturated_fat_g: 0.9,
-      fiber_g: null, // no declarado por el fabricante
+      fiber_g: null,
       protein_g: 1.2,
     },
     warnings: [],
@@ -287,12 +408,80 @@ function productRef(detail: ProductDetail): ProductRef {
   };
 }
 
-// ---------- análisis de ejemplo (POST /analysis) ----------
+function buildCandidates(primary: SeedProduct, secondary: SeedProduct): VisualCandidate[] {
+  return [
+    {
+      product_id: primary.id,
+      name: primary.name,
+      brand: primary.brand,
+      score: primary.score,
+      classification: primary.classification,
+      similarity: 0.82,
+      image_id: null,
+    },
+    {
+      product_id: secondary.id,
+      name: secondary.name,
+      brand: secondary.brand,
+      score: secondary.score,
+      classification: secondary.classification,
+      similarity: 0.64,
+      image_id: null,
+    },
+  ];
+}
 
 const demoAnalyses: Analysis[] = [
   {
     fingerprint: products[0].fingerprint,
     product: { id: products[0].id, name: products[0].name, brand: products[0].brand },
+    ingredients: [
+      {
+        name: 'harina refinada de arroz',
+        matched: true,
+        harm_score: 65,
+        category: 'moderado',
+        description: 'Cereal refinado de alto índice glucémico; contradice el claim integral.',
+      },
+      {
+        name: 'maltodextrina',
+        matched: true,
+        harm_score: 72,
+        category: 'riesgoso',
+        description: 'Carbohidrato ultraprocesado con rápida absorción de glucosa.',
+      },
+      {
+        name: 'jarabe de glucosa',
+        matched: true,
+        harm_score: 78,
+        category: 'riesgoso',
+        description: 'Azúcar añadida líquida frecuente en ultraprocesados.',
+      },
+      {
+        name: 'arroz integral (12%)',
+        matched: false,
+        harm_score: null,
+        category: null,
+        description: null,
+      },
+    ],
+    nutrition: products[0].nutrition,
+    score: products[0].score,
+    classification: products[0].classification,
+    warnings: products[0].warnings,
+    claim_alerts: products[0].claim_alerts,
+    nova_group: products[0].nova_group,
+    barcode: products[0].barcode,
+    category: products[0].category,
+    recognition_source: 'visual',
+    confidence: 0.72,
+    requires_confirmation: true,
+    disclaimer: DEFAULT_RECOGNITION_DISCLAIMER,
+    verification_status: products[0].verification_status,
+  },
+  {
+    fingerprint: products[2].fingerprint,
+    product: { id: products[2].id, name: products[2].name, brand: products[2].brand },
     ingredients: [
       {
         name: 'jarabe de maíz de alta fructosa',
@@ -330,61 +519,45 @@ const demoAnalyses: Analysis[] = [
         description: 'Aporta sodio; en exceso eleva la presión arterial.',
       },
     ],
-    nutrition: products[0].nutrition,
-    score: products[0].score,
-    classification: products[0].classification,
-    warnings: products[0].warnings,
+    nutrition: products[2].nutrition,
+    score: products[2].score,
+    classification: products[2].classification,
+    warnings: products[2].warnings,
+    claim_alerts: products[2].claim_alerts,
+    nova_group: products[2].nova_group,
+    barcode: products[2].barcode,
+    category: products[2].category,
+    recognition_source: 'ocr_fast',
+    confidence: 0.91,
+    requires_confirmation: false,
+    disclaimer: null,
+    verification_status: products[2].verification_status,
   },
   {
-    fingerprint: products[1].fingerprint,
-    product: { id: products[1].id, name: products[1].name, brand: products[1].brand },
+    fingerprint: products[3].fingerprint,
+    product: { id: products[3].id, name: products[3].name, brand: products[3].brand },
     ingredients: [
       { name: 'leche entera', matched: false, harm_score: null, category: null, description: null },
       { name: 'leche en polvo', matched: false, harm_score: null, category: null, description: null },
       { name: 'cultivos lácticos', matched: false, harm_score: null, category: null, description: null },
     ],
-    nutrition: products[1].nutrition,
-    score: products[1].score,
-    classification: products[1].classification,
-    warnings: products[1].warnings,
+    nutrition: products[3].nutrition,
+    score: products[3].score,
+    classification: products[3].classification,
+    warnings: products[3].warnings,
+    claim_alerts: products[3].claim_alerts,
+    nova_group: products[3].nova_group,
+    barcode: products[3].barcode,
+    category: products[3].category,
+    recognition_source: 'ocr_fast',
+    confidence: 0.94,
+    requires_confirmation: false,
+    disclaimer: null,
+    verification_status: products[3].verification_status,
   },
   {
-    fingerprint: products[2].fingerprint,
-    product: { id: products[2].id, name: products[2].name, brand: products[2].brand },
-    ingredients: [
-      { name: 'agua carbonatada', matched: false, harm_score: null, category: null, description: null },
-      {
-        name: 'azúcar',
-        matched: true,
-        harm_score: 70,
-        category: 'riesgoso',
-        description: 'Azúcar añadida en bebidas: la forma más rápida de exceder el límite diario.',
-      },
-      {
-        name: 'citrato de sodio',
-        matched: true,
-        harm_score: 35,
-        category: 'moderado',
-        description: 'Regulador de acidez; aceptable en cantidades moderadas.',
-      },
-      {
-        name: 'colorante E-129',
-        matched: true,
-        harm_score: 75,
-        category: 'riesgoso',
-        description: 'Colorante artificial asociado a hiperactividad en niños.',
-      },
-    ],
-    nutrition: products[2].nutrition,
-    score: products[2].score,
-    classification: products[2].classification,
-    warnings: products[2].warnings,
-  },
-  {
-    // Análisis con nutrición parcialmente null: misma forma que devuelve el
-    // análisis real (FakeGemini incluido) tras aceptar nulls en nutritionSchema.
-    fingerprint: products[5].fingerprint,
-    product: { id: products[5].id, name: products[5].name, brand: products[5].brand },
+    fingerprint: products[7].fingerprint,
+    product: { id: products[7].id, name: products[7].name, brand: products[7].brand },
     ingredients: [
       { name: 'arándanos deshidratados', matched: false, harm_score: null, category: null, description: null },
       {
@@ -395,110 +568,130 @@ const demoAnalyses: Analysis[] = [
         description: 'Azúcar añadida en fruta deshidratada: fácil de exceder por porción.',
       },
     ],
-    nutrition: products[5].nutrition,
-    score: products[5].score,
-    classification: products[5].classification,
-    warnings: products[5].warnings,
+    nutrition: products[7].nutrition,
+    score: products[7].score,
+    classification: products[7].classification,
+    warnings: products[7].warnings,
+    claim_alerts: products[7].claim_alerts,
+    nova_group: products[7].nova_group,
+    barcode: products[7].barcode,
+    category: products[7].category,
+    recognition_source: 'ocr_vlm',
+    confidence: 0.88,
+    requires_confirmation: false,
+    disclaimer: null,
+    verification_status: products[7].verification_status,
   },
 ];
-
-// ---------- posts y comentarios (feed DESC: índice 0 = más reciente) ----------
 
 const IMG_A = stableId('imga');
 const IMG_B = stableId('imgb');
 const IMG_C = stableId('imgc');
 const imageIds = new Set<string>([IMG_A, IMG_B, IMG_C]);
-const imageUris = new Map<string, string>(); // URI local de imágenes subidas en esta sesión
+const imageUris = new Map<string, string>();
+
+const arrozPremium = products[0];
+const arrozOrganico = products[1];
+const barrita = products[2];
+const yogur = products[3];
+const isotonica = products[4];
+const galletas = products[5];
+const proteina = products[6];
+const berryBite = products[7];
 
 const posts: Post[] = [
   {
     id: stableId('post01'),
     user: ref(ana),
-    content: 'Mi colación de hoy 👀 ¿le darían un buen score?',
+    content:
+      'Ojo con este Arroz Integral Premium: promete "100% integral" en el frente pero lleva harina refinada, maltodextrina y jarabe de glucosa.',
     image_id: IMG_A,
-    product: productRef(products[0]),
-    post_type: 'discovery',
+    product: productRef(arrozPremium),
+    post_type: 'misleading_claim',
+    alternative_product: productRef(arrozOrganico),
     comments_count: 2,
-    likes_count: 13,
+    likes_count: 48,
     liked_by_me: true,
     created_at: isoAgo(5),
   },
   {
     id: stableId('post02'),
-    user: ref(sara),
-    content: 'Desayuno cargado de proteína 🥣 el análisis de esta proteína dio 78.',
+    user: ref(luis),
+    content: 'Advertencia: la barrita NutriBar tiene jarabe de maíz de alta fructosa y 210 mg de sodio por porción.',
     image_id: null,
-    product: productRef(products[4]),
-    post_type: 'discovery',
+    product: productRef(barrita),
+    post_type: 'warning',
+    alternative_product: productRef(berryBite),
     comments_count: 1,
-    likes_count: 42,
+    likes_count: 29,
     liked_by_me: false,
-    created_at: isoAgo(38),
+    created_at: isoAgo(22),
   },
   {
     id: stableId('post03'),
-    user: ref(diego),
-    content: 'Día de pierna 🦵 El score de la barrita que comía "de recompensa" me abrió los ojos.',
+    user: ref(sara),
+    content: 'Mejor alternativa para el día a día: Arroz Integral Orgánico 100%, un solo ingrediente y NOVA 1.',
     image_id: null,
-    product: null,
-    post_type: 'discovery',
-    comments_count: 0,
-    likes_count: 8,
+    product: productRef(arrozPremium),
+    post_type: 'alternative',
+    alternative_product: productRef(arrozOrganico),
+    comments_count: 1,
+    likes_count: 42,
+    liked_by_me: false,
+    created_at: isoAgo(48),
+  },
+  {
+    id: stableId('post04'),
+    user: ref(diego),
+    content: 'Reseña honesta de PureProtein vainilla: buena disolución, 24 g de proteína y solo 0.8 g de azúcar añadida.',
+    image_id: IMG_C,
+    product: productRef(proteina),
+    post_type: 'review',
+    comments_count: 1,
+    likes_count: 21,
     liked_by_me: false,
     created_at: isoAgo(95),
   },
   {
-    id: stableId('post04'),
-    user: ref(luis),
-    content: 'Electrolitos para el trail de mañana 🏃‍♂️',
-    image_id: IMG_B,
-    product: productRef(products[2]),
-    post_type: 'discovery',
-    comments_count: 1,
-    likes_count: 21,
-    liked_by_me: false,
-    created_at: isoAgo(150),
-  },
-  {
     id: stableId('post05'),
     user: ref(carla),
-    content: 'Post-yoga: yogur natural con frutos rojos. Score 85 ✨',
+    content: 'Post-yoga: yogur natural con frutos rojos. Score 85 y lista de ingredientes mínima.',
     image_id: null,
-    product: productRef(products[1]),
+    product: productRef(yogur),
     post_type: 'discovery',
     comments_count: 2,
     likes_count: 30,
     liked_by_me: false,
-    created_at: isoAgo(260),
+    created_at: isoAgo(180),
   },
   {
     id: stableId('post06'),
     user: ref(ana),
-    content: 'Galletas de avena "saludables"... el score dice otra cosa 🍪',
+    content: 'Galletas de avena con aceite de palma. No son pésimas, pero conviene consumirlas con moderación.',
     image_id: null,
-    product: productRef(products[3]),
-    post_type: 'discovery',
+    product: productRef(galletas),
+    post_type: 'review',
     comments_count: 1,
     likes_count: 17,
     liked_by_me: false,
-    created_at: isoAgo(420),
+    created_at: isoAgo(360),
   },
   {
     id: stableId('post07'),
-    user: ref(diego),
-    content: 'Nuevo suplemento escaneado: 78/100. Aprobado 💪',
-    image_id: IMG_C,
-    product: productRef(products[4]),
-    post_type: 'discovery',
-    comments_count: 0,
-    likes_count: 12,
+    user: ref(luis),
+    content: 'Electrolitos para el trail de mañana: ojo con los 19 g de azúcar añadida.',
+    image_id: IMG_B,
+    product: productRef(isotonica),
+    post_type: 'warning',
+    comments_count: 1,
+    likes_count: 19,
     liked_by_me: false,
-    created_at: isoAgo(700),
+    created_at: isoAgo(640),
   },
   {
     id: stableId('post08'),
     user: ref(sara),
-    content: 'Truco: si no puedes pronunciar los ingredientes, probablemente no deberías comerlos 🧐',
+    content: 'Truco: si el frente presume "integral" o "fitness", revisa los tres primeros ingredientes.',
     image_id: null,
     product: null,
     post_type: 'discovery',
@@ -509,32 +702,6 @@ const posts: Post[] = [
   },
   {
     id: stableId('post09'),
-    user: ref(luis),
-    content: 'Semana 4 sin ultraprocesados. Se puede 💪',
-    image_id: null,
-    product: null,
-    post_type: 'discovery',
-    comments_count: 1,
-    likes_count: 34,
-    liked_by_me: false,
-    created_at: isoAgo(2100),
-  },
-  {
-    id: stableId('post10'),
-    user: ref(carla),
-    content: 'Analicé la misma barrita desde otro ángulo y obtuvo el mismo score. Determinista como prometieron 😄',
-    image_id: null,
-    product: productRef(products[0]),
-    post_type: 'discovery',
-    comments_count: 0,
-    likes_count: 9,
-    liked_by_me: false,
-    created_at: isoAgo(3000),
-  },
-  {
-    // Post solo-imagen: content null es válido (contrato v1) y ejercita el
-    // render de PostCard sin texto.
-    id: stableId('post11'),
     user: ref(diego),
     content: null,
     image_id: IMG_A,
@@ -547,8 +714,8 @@ const posts: Post[] = [
   },
 ];
 
-// comentarios por post, índice 0 = más reciente (keyset created_at DESC)
 const commentsByPost = new Map<string, Comment[]>();
+
 function seedComment(postId: string, user: User, content: string, minutesAgo: number): void {
   const list = commentsByPost.get(postId) ?? [];
   list.push({
@@ -560,20 +727,49 @@ function seedComment(postId: string, user: User, content: string, minutesAgo: nu
   });
   commentsByPost.set(postId, list);
 }
-seedComment(stableId('post01'), luis, '¿Qué score le dio?', 4);
-seedComment(stableId('post01'), sara, 'Yo le daría 30 😅', 2);
-seedComment(stableId('post02'), diego, '¿Cuántos gramos de proteína por scoop?', 30);
-seedComment(stableId('post04'), carla, '¿No es mucha azúcar para un trail corto?', 140);
-seedComment(stableId('post05'), ana, 'Mi combinación favorita 🙌', 240);
-seedComment(stableId('post05'), diego, '¿Qué marca de yogur usas?', 200);
-seedComment(stableId('post06'), luis, '62 no está mal, pero yo las evitaría en cutting.', 400);
-seedComment(stableId('post08'), carla, 'Anotado en la nevera 📝', 1100);
-seedComment(stableId('post08'), ana, 'La regla de oro 🙌', 900);
-seedComment(stableId('post09'), diego, '¡Vamos! La constancia gana.', 2000);
+
+seedComment(stableId('post01'), luis, 'Qué buen hallazgo, yo lo compraba pensando que era 100% integral.', 4);
+seedComment(stableId('post01'), sara, 'Gracias por enlazar la alternativa orgánica.', 2);
+seedComment(stableId('post02'), diego, 'Yo cambié a frutos secos sin sal.', 18);
+seedComment(stableId('post03'), carla, 'Totalmente recomendado, se nota la diferencia.', 35);
+seedComment(stableId('post04'), ana, '¿Qué tal el sabor en batidos con agua?', 80);
+seedComment(stableId('post05'), ana, 'Mi combinación favorita.', 160);
+seedComment(stableId('post05'), diego, '¿Qué marca de yogur usas?', 140);
+seedComment(stableId('post06'), luis, '62 no está mal, pero mejor ocasional.', 320);
+seedComment(stableId('post07'), carla, 'Para fondos largos puede servir, para 5 km sobra.', 580);
+seedComment(stableId('post08'), carla, 'Anotado en la nevera.', 1100);
+seedComment(stableId('post08'), ana, 'Regla de oro.', 900);
 
 const likedByMe = new Set<string>([stableId('post01')]);
 
-// ---------- paginación keyset (cursor opaco base64url) ----------
+interface VerificationState {
+  confirms: number;
+  disputes: number;
+  votesByUser: Map<string, VerificationVerdict>;
+}
+
+const verificationByProduct = new Map<string, VerificationState>();
+
+function seedVerification(productId: string, confirms: number, disputes: number): void {
+  verificationByProduct.set(productId, {
+    confirms,
+    disputes,
+    votesByUser: new Map(),
+  });
+}
+
+seedVerification(arrozPremium.id, 1, 4);
+seedVerification(arrozOrganico.id, 6, 0);
+seedVerification(barrita.id, 4, 1);
+seedVerification(yogur.id, 3, 0);
+
+function computeVerificationStatus(confirms: number, disputes: number): VerificationStatus {
+  if (disputes > confirms && disputes >= 2) return 'disputed';
+  if (confirms >= 3 && confirms > disputes) return 'community_verified';
+  return 'unverified';
+}
+
+const jobs = new Map<string, AnalysisJob>();
 
 interface CursorPayload {
   created_at: string;
@@ -594,7 +790,7 @@ function decodeCursor(cursor: string): CursorPayload {
       }
     }
   } catch {
-    // cursor corrupto → 400 abajo
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Cursor inválido');
   }
   throw new ApiError(400, 'VALIDATION_ERROR', 'Cursor inválido');
 }
@@ -616,8 +812,6 @@ function paginate<T extends CursorPayload>(
   return { page, next_cursor: nextItem ? encodeCursor(nextItem) : null };
 }
 
-// ---------- auth del mock ----------
-
 function encodeToken(userId: string): string {
   return base64UrlEncode(JSON.stringify({ sub: userId }));
 }
@@ -630,7 +824,7 @@ function decodeToken(token: string): string | null {
       if (typeof sub === 'string') return sub;
     }
   } catch {
-    // token corrupto → 401 abajo
+    return null;
   }
   return null;
 }
@@ -655,9 +849,6 @@ function sanitizeUsername(email: string): string {
   return raw.length >= 3 ? raw.slice(0, 20) : `${raw}_fit`.slice(0, 20);
 }
 
-// ---------- hash de imagen (selección determinista del análisis demo) ----------
-
-/** FNV-1a sobre la URI del asset: misma foto → mismo análisis (cache del mock). */
 async function hashImage(image: ImageInput): Promise<number> {
   let hash = 2166136261;
   for (let i = 0; i < image.uri.length; i += 1) {
@@ -667,9 +858,7 @@ async function hashImage(image: ImageInput): Promise<number> {
   return hash >>> 0;
 }
 
-const analysisCache = new Map<number, number>(); // hash imagen → índice de demoAnalyses
-
-// ---------- implementación del backend ----------
+const analysisCache = new Map<number, Analysis>();
 
 export const mockBackend: ApiBackend = {
   async register(input) {
@@ -702,7 +891,6 @@ export const mockBackend: ApiBackend = {
       }
       return authResponseSchema.parse({ user: record.user, token: encodeToken(record.user.id) });
     }
-    // Modo demo: credenciales nuevas crean un usuario efímero.
     const user: User = {
       id: cuid('demo'),
       email: data.email,
@@ -718,10 +906,13 @@ export const mockBackend: ApiBackend = {
     return meResponseSchema.parse({ user: await requireMe() });
   },
 
-  async getFeed(params: ListParams) {
+  async getFeed(params: FeedParams) {
     await latency();
     await requireMe();
-    const { page, next_cursor } = paginate(posts, params);
+    const filtered = params.post_type
+      ? posts.filter((item) => item.post_type === params.post_type)
+      : posts;
+    const { page, next_cursor } = paginate(filtered, params);
     return feedResponseSchema.parse({ posts: page, next_cursor });
   },
 
@@ -735,6 +926,12 @@ export const mockBackend: ApiBackend = {
       if (!detail) throw new ApiError(404, 'NOT_FOUND', 'El producto no existe');
       product = productRef(detail);
     }
+    let alternativeProduct: ProductRef | null = null;
+    if (data.alternative_product_id) {
+      const detail = products.find((item) => item.id === data.alternative_product_id);
+      if (!detail) throw new ApiError(404, 'NOT_FOUND', 'El producto alternativo no existe');
+      alternativeProduct = productRef(detail);
+    }
     if (data.image_id && !imageIds.has(data.image_id)) {
       throw new ApiError(404, 'NOT_FOUND', 'La imagen no existe');
     }
@@ -745,6 +942,7 @@ export const mockBackend: ApiBackend = {
       image_id: data.image_id ?? null,
       product,
       post_type: data.post_type ?? 'discovery',
+      alternative_product: alternativeProduct,
       comments_count: 0,
       likes_count: 0,
       liked_by_me: false,
@@ -767,7 +965,9 @@ export const mockBackend: ApiBackend = {
     const me = await requireMe();
     const index = posts.findIndex((item) => item.id === id);
     if (index === -1) throw new ApiError(404, 'NOT_FOUND', 'Post no encontrado');
-    if (posts[index].user.id !== me.id) throw new ApiError(403, 'FORBIDDEN', 'Solo el autor puede borrar el post');
+    if (posts[index].user.id !== me.id) {
+      throw new ApiError(403, 'FORBIDDEN', 'Solo el autor puede borrar el post');
+    }
     posts.splice(index, 1);
     commentsByPost.delete(id);
   },
@@ -797,7 +997,7 @@ export const mockBackend: ApiBackend = {
       created_at: isoNow(),
     };
     const list = commentsByPost.get(postId) ?? [];
-    list.unshift(comment); // DESC: el más reciente va primero
+    list.unshift(comment);
     commentsByPost.set(postId, list);
     post.comments_count += 1;
     return commentResponseSchema.parse({ comment });
@@ -829,17 +1029,163 @@ export const mockBackend: ApiBackend = {
     }
   },
 
-  async analyzeImage(image: ImageInput) {
-    await latency(900, 900);
+  async analyzeImage(image: ImageInput, options?: AnalyzeImageOptions) {
+    await latency(700, 600);
     await requireMe();
+    const barcode = options?.barcode?.trim() || null;
+    const forceOcr = Boolean(options?.forceOcr);
+
+    if (barcode !== null) {
+      const matched = products.find((item) => item.barcode === barcode);
+      if (matched) {
+        const base =
+          demoAnalyses.find((entry) => entry.product.id === matched.id) ?? demoAnalyses[0];
+        const resultAnalysis: Analysis = {
+          ...base,
+          fingerprint: matched.fingerprint,
+          product: { id: matched.id, name: matched.name, brand: matched.brand },
+          nutrition: matched.nutrition,
+          score: matched.score,
+          classification: matched.classification,
+          warnings: matched.warnings,
+          claim_alerts: matched.claim_alerts,
+          nova_group: matched.nova_group,
+          barcode: matched.barcode,
+          category: matched.category,
+          recognition_source: 'barcode',
+          confidence: 0.99,
+          requires_confirmation: false,
+          disclaimer: null,
+          verification_status: matched.verification_status,
+        };
+        return analysisResponseSchema.parse({
+          analysis: resultAnalysis,
+          cached: false,
+          status: 'completed',
+          candidates: [],
+        });
+      }
+    }
+
     const hash = await hashImage(image);
-    const cachedIndex = analysisCache.get(hash);
-    const index = cachedIndex ?? hash % demoAnalyses.length;
-    analysisCache.set(hash, index);
-    return analysisResponseSchema.parse({
-      analysis: demoAnalyses[index],
-      cached: cachedIndex !== undefined,
+    const cached = !forceOcr ? analysisCache.get(hash) : undefined;
+    const base = cached ?? demoAnalyses[0];
+    const now = isoNow();
+    const jobId = cuid('job');
+    const candidates = forceOcr ? [] : buildCandidates(arrozPremium, arrozOrganico);
+    const analysis: Analysis = forceOcr
+      ? {
+          ...base,
+          recognition_source: 'ocr_vlm',
+          confidence: 0.96,
+          requires_confirmation: false,
+          disclaimer: null,
+          barcode: barcode ?? base.barcode,
+        }
+      : {
+          ...base,
+          recognition_source: 'visual',
+          confidence: 0.72,
+          requires_confirmation: true,
+          disclaimer: DEFAULT_RECOGNITION_DISCLAIMER,
+          barcode: barcode ?? base.barcode,
+        };
+
+    analysisCache.set(hash, analysis);
+
+    const job: AnalysisJob = analysisJobSchema.parse({
+      id: jobId,
+      status: analysis.requires_confirmation ? 'needs_confirmation' : 'completed',
+      image_id: cuid('scan'),
+      barcode,
+      result_product_id: analysis.product.id,
+      candidates,
+      ocr_provider: forceOcr ? 'vlm_free' : 'visual_embed',
+      latency_ms: 820,
+      error_code: null,
+      created_at: now,
+      updated_at: now,
     });
+    jobs.set(jobId, job);
+
+    return analysisResponseSchema.parse({
+      analysis,
+      cached: cached !== undefined && !forceOcr,
+      job_id: jobId,
+      status: job.status,
+      candidates,
+    });
+  },
+
+  async confirmVisualMatch(jobId, input) {
+    await latency(300, 350);
+    await requireMe();
+    const data = parseRequest(confirmVisualMatchRequestSchema, input);
+    const existing = jobs.get(jobId);
+    if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Trabajo de análisis no encontrado');
+    const now = isoNow();
+
+    if (data.action === 'confirm') {
+      const selected = products.find((item) => item.id === data.product_id);
+      if (!selected) throw new ApiError(404, 'NOT_FOUND', 'Producto no encontrado');
+      const base =
+        demoAnalyses.find((entry) => entry.product.id === selected.id) ?? demoAnalyses[0];
+      const updatedJob: AnalysisJob = {
+        ...existing,
+        status: 'completed',
+        result_product_id: selected.id,
+        updated_at: now,
+      };
+      jobs.set(jobId, updatedJob);
+      const analysis = analysisResponseSchema.parse({
+        analysis: {
+          ...base,
+          fingerprint: selected.fingerprint,
+          product: { id: selected.id, name: selected.name, brand: selected.brand },
+          nutrition: selected.nutrition,
+          score: selected.score,
+          classification: selected.classification,
+          warnings: selected.warnings,
+          claim_alerts: selected.claim_alerts,
+          nova_group: selected.nova_group,
+          barcode: selected.barcode,
+          category: selected.category,
+          recognition_source: 'visual',
+          confidence: 1,
+          requires_confirmation: false,
+          disclaimer: null,
+          verification_status: selected.verification_status,
+        },
+        cached: false,
+        job_id: jobId,
+        status: 'completed',
+        candidates: [],
+      });
+      return { job: updatedJob, analysis };
+    }
+
+    const updatedJob: AnalysisJob = {
+      ...existing,
+      status: 'completed',
+      ocr_provider: 'ocr_vlm',
+      candidates: [],
+      updated_at: now,
+    };
+    jobs.set(jobId, updatedJob);
+    const analysis = analysisResponseSchema.parse({
+      analysis: {
+        ...demoAnalyses[0],
+        recognition_source: 'ocr_vlm',
+        confidence: 0.96,
+        requires_confirmation: false,
+        disclaimer: null,
+      },
+      cached: false,
+      job_id: jobId,
+      status: 'completed',
+      candidates: [],
+    });
+    return { job: updatedJob, analysis };
   },
 
   async uploadImage(image: ImageInput) {
@@ -859,6 +1205,56 @@ export const mockBackend: ApiBackend = {
     return productResponseSchema.parse({ product: detail });
   },
 
+  async verifyProduct(productId, input) {
+    await latency(200, 200);
+    const me = await requireMe();
+    const data = parseRequest(verifyProductRequestSchema, input);
+    const product = products.find((item) => item.id === productId);
+    if (!product) throw new ApiError(404, 'NOT_FOUND', 'Producto no encontrado');
+
+    const state = verificationByProduct.get(productId) ?? {
+      confirms: 0,
+      disputes: 0,
+      votesByUser: new Map<string, VerificationVerdict>(),
+    };
+    const previous = state.votesByUser.get(me.id);
+    if (previous === 'confirm') state.confirms = Math.max(0, state.confirms - 1);
+    else if (previous !== undefined) state.disputes = Math.max(0, state.disputes - 1);
+
+    if (data.verdict === 'confirm') state.confirms += 1;
+    else state.disputes += 1;
+    state.votesByUser.set(me.id, data.verdict);
+    verificationByProduct.set(productId, state);
+
+    const status = computeVerificationStatus(state.confirms, state.disputes);
+    product.verification_status = status;
+
+    return verificationSummarySchema.parse({
+      status,
+      confirms_count: state.confirms,
+      disputes_count: state.disputes,
+      user_verdict: data.verdict,
+    });
+  },
+
+  async getProductAlternatives(productId, limit = 10) {
+    await latency(150, 150);
+    await requireMe();
+    const target = products.find((item) => item.id === productId);
+    if (!target) throw new ApiError(404, 'NOT_FOUND', 'Producto no encontrado');
+    const maxItems = Math.min(Math.max(Math.trunc(limit), 1), 50);
+
+    const sameCategory = products
+      .filter((item) => item.id !== target.id && item.category === target.category && item.score > target.score)
+      .sort((a, b) => b.score - a.score);
+    const others = products
+      .filter((item) => item.id !== target.id && item.category !== target.category && item.score > target.score)
+      .sort((a, b) => b.score - a.score);
+
+    const alternatives = [...sameCategory, ...others].slice(0, maxItems).map(productRef);
+    return alternativesResponseSchema.parse({ alternatives });
+  },
+
   async searchProducts(params: SearchParams) {
     await latency();
     await requireMe();
@@ -871,7 +1267,6 @@ export const mockBackend: ApiBackend = {
   },
 };
 
-/** URI de imagen para <Image>: URI local del asset en mock, endpoint de imágenes en real. */
 export function getMockImageUrl(imageId: string): string | null {
   return imageUris.get(imageId) ?? null;
 }

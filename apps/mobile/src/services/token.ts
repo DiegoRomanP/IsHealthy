@@ -2,21 +2,16 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const TOKEN_KEY = 'isfitness_token';
 
-/**
- * Almacenamiento del JWT de sesión (espejo del token en localStorage del web,
- * apps/web/src/services/token.ts). Todas las ops son async.
- *
- * Abstracción preparada para Keychain/Keystore: `expo-secure-store` no está
- * en package.json (entorno offline), así que el adapter activo por defecto es
- * AsyncStorage. Cuando la dependencia esté instalada, registrar antes del
- * primer render (p. ej. en app/_layout.tsx) un adapter que delegue en
- * SecureStore.getItemAsync / setItemAsync / deleteItemAsync mediante
- * `setTokenStorage(...)`, sin tocar el resto de la app.
- */
 export interface TokenStorage {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
   removeItem(key: string): Promise<void>;
+}
+
+interface SecureStoreModule {
+  getItemAsync(key: string): Promise<string | null>;
+  setItemAsync(key: string, value: string): Promise<void>;
+  deleteItemAsync(key: string): Promise<void>;
 }
 
 const asyncStorageAdapter: TokenStorage = {
@@ -27,9 +22,42 @@ const asyncStorageAdapter: TokenStorage = {
 
 let activeStorage: TokenStorage = asyncStorageAdapter;
 
-/** Sustituye el backend de persistencia del token (p. ej. por expo-secure-store). */
 export function setTokenStorage(storage: TokenStorage): void {
   activeStorage = storage;
+}
+
+function isSecureStoreModule(value: unknown): value is SecureStoreModule {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.getItemAsync === 'function' &&
+    typeof candidate.setItemAsync === 'function' &&
+    typeof candidate.deleteItemAsync === 'function'
+  );
+}
+
+export async function tryEnableSecureStore(): Promise<boolean> {
+  const moduleName = ['expo', 'secure', 'store'].join('-');
+  try {
+    const runtime = globalThis as { require?: (name: string) => unknown };
+    const loaded: unknown =
+      typeof runtime.require === 'function'
+        ? runtime.require(moduleName)
+        : await import(moduleName);
+    if (!isSecureStoreModule(loaded)) {
+      activeStorage = asyncStorageAdapter;
+      return false;
+    }
+    setTokenStorage({
+      getItem: (key) => loaded.getItemAsync(key),
+      setItem: (key, value) => loaded.setItemAsync(key, value),
+      removeItem: (key) => loaded.deleteItemAsync(key),
+    });
+    return true;
+  } catch {
+    activeStorage = asyncStorageAdapter;
+    return false;
+  }
 }
 
 export async function getToken(): Promise<string | null> {
@@ -44,7 +72,7 @@ export async function setToken(token: string): Promise<void> {
   try {
     await activeStorage.setItem(TOKEN_KEY, token);
   } catch {
-    // almacenamiento no disponible: la sesión vive en memoria
+    return;
   }
 }
 
@@ -52,6 +80,6 @@ export async function clearToken(): Promise<void> {
   try {
     await activeStorage.removeItem(TOKEN_KEY);
   } catch {
-    // noop
+    return;
   }
 }

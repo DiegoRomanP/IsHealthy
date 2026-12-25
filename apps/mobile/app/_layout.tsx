@@ -4,11 +4,9 @@ import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../src/hooks/useAuth';
 import { ApiError } from '../src/services/backend';
+import { tryEnableSecureStore } from '../src/services/token';
 
-/**
- * Layout raíz: QueryClient (misma política de retry que el web), SafeArea y
- * AuthProvider. expo-router maneja el resto de la navegación.
- */
+void tryEnableSecureStore();
 
 const queryClient = new QueryClient({
   defaultOptions: {
