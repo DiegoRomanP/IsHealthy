@@ -1,6 +1,6 @@
 # Arquitectura — IsFitNess
 
-IsFitNess es una app social (web + mobile) donde los usuarios fotografían envases de productos; **Gemini Vision** extrae los ingredientes y la tabla nutricional; y un **motor determinista** con base de datos de ingredientes califica qué tan saludable es el producto (score 0-100 + ingredientes riesgosos), que luego puede compartirse en un feed social.
+IsFitNess es una app social (web + mobile) donde los usuarios fotografían envases de productos; una **cascada gratuita de 5 etapas** (caché SHA-256/pHash → código de barras/Open Food Facts → SigLIP 2 + `pgvector` HNSW → RT-DETR/YOLOX + RapidOCR PP-OCRv5 → fallback VLM conectable) extrae ingredientes, tabla nutricional y claims frontales; y un **motor determinista** con catálogo de 125 ingredientes audita claims engañosos, estima grupo NOVA (1..4) y califica qué tan saludable es el producto (score 0-100 + alertas), que luego puede verificarse y compartirse en un feed social. Ver [ADR-0001](./adr-0001-free-ocr-cascade.md).
 
 **Metas no funcionales:** ~1000 usuarios, tiempos de carga bajos, mismo contrato de API y mismos patrones en web y mobile.
 
@@ -25,19 +25,26 @@ flowchart TB
         INFRA -.->|implementa puertos| DOM
     end
 
-    PG[("PostgreSQL 16<br/>usuarios · posts · products · ingredients")]
-    RD[("Redis 7<br/>cache feed + análisis + rate limit")]
+    PG[("PostgreSQL 16 + pgvector<br/>usuarios · posts · products · embeddings · verifications · jobs")]
+    RD[("Redis 7<br/>cache · rate limit · Redis Streams / ARQ")]
     S3[("MinIO<br/>imágenes S3-compatible")]
-    GEM["Gemini API (Vision)<br/>extracción con JSON mode"]
+    WRK["apps/ocr-worker · CPU-first<br/>Barcode · SigLIP 2 ONNX · RT-DETR/YOLOX · RapidOCR PP-OCRv5"]
+    OFF["Open Food Facts API<br/>fallback por código de barras"]
+    VLM["VLM conectable (opcional)<br/>PaddleOCR-VL / Qwen2.5-VL-3B"]
 
-    WEB -->|HTTPS · REST + JWT| EDGE
-    MOB -->|HTTPS · REST + JWT| EDGE
+    WEB -->|HTTPS · REST + JWT + SSE| EDGE
+    MOB -->|HTTPS · REST + JWT + SSE| EDGE
     EDGE --> PRES
 
     INFRA --> PG
     INFRA --> RD
     INFRA --> S3
-    INFRA -->|HTTP| GEM
+    INFRA -->|enqueue/events| RD
+    RD --> WRK
+    WRK --> PG
+    WRK --> S3
+    WRK -->|HTTP| OFF
+    WRK -.->|fallback| VLM
 ```
 
 Regla de dependencias (hexagonal): `presentation → application → domain`, y `infrastructure` implementa los puertos que `domain` define. **Nada de `domain` importa FastAPI, SQLAlchemy, Redis ni ningún framework.** El motor de scoring vive en `domain` como función pura (ver `.docs/backend/scoring.md`).
@@ -48,15 +55,16 @@ Regla de dependencias (hexagonal): `presentation → application → domain`, y 
 IsFitNess/
 ├── apps/
 │   ├── api/        # Python 3.11 · FastAPI · SQLAlchemy 2 · Pydantic v2
+│   ├── ocr-worker/ # Worker asíncrono CPU-first (Redis Streams/ARQ, ONNX, RapidOCR)
 │   ├── web/        # React 18 + TypeScript + Vite
 │   └── mobile/     # React Native 0.76 + Expo SDK 52 + TypeScript
 ├── packages/
 │   └── shared/     # contratos compartidos entre web y mobile (validación Zod, tipos)
-├── docker-compose.yml   # postgres:16-alpine · redis:7-alpine · minio
+├── docker-compose.yml   # pgvector/pgvector:pg16 · redis:7-alpine · minio · ocr-worker (profile worker)
 └── .docs/         # architecture/ · backend/ · frontend/ · research/
 ```
 
-Gemini no está en `docker-compose.yml`: es un servicio externo al que se accede por HTTP (`GeminiVisionClient`), y es el **único** componente no determinista del sistema; todo lo demás (scoring, matching, clasificación) es local y reproducible.
+El servicio `ocr-worker` se ejecuta bajo el perfil `worker` en `docker-compose.yml` para mantener ligera la API HTTP. Todo modelo de visión solo extrae o indexa señales; el scoring, la clasificación NOVA y la auditoría de claims son funciones puras deterministas en `domain/`.
 
 ---
 
@@ -72,15 +80,22 @@ apps/api/src/isfitness/
 │   │   ├── post.py              # Post
 │   │   ├── comment.py           # Comment
 │   │   ├── like.py               # Like
-│   │   ├── product.py           # Product (con HealthScore embebido)
-│   │   ├── ingredient.py        # Ingredient (BD de ingredientes)
+│   │   ├── product.py           # Product (con HealthScore, ClaimAlert, NOVA, metadata v2)
+│   │   ├── ingredient.py        # Ingredient (BD de 125 ingredientes)
+│   │   ├── claim_alert.py       # ClaimAlert (auditoría determinista de claims)
+│   │   ├── verification.py      # ProductVerification · VerificationSummary
+│   │   ├── analysis_job.py      # VisualCandidate · AnalysisJob
 │   │   └── health_score.py      # HealthScore (score 0-100, clasificación, warnings)
 │   ├── ports/                   # Interfaces que el dominio define
-│   │   ├── repositories.py      # UserRepository · PostRepository · CommentRepository
-│   │   │                       #   LikeRepository · ProductRepository · IngredientRepository
+│   │   ├── repositories.py      # User · Post · Comment · Like · Product · Ingredient
+│   │   │                       #   ProductVerificationRepository · AnalysisJobRepository
 │   │   ├── cache.py            # AnalysisCache · FeedCache
 │   │   ├── storage.py           # ImageStorage (MinIO)
-│   │   ├── vision.py           # VisionClient (extracción de datos del envase)
+│   │   ├── extractor.py         # ProductExtractor + ExtractedProductData
+│   │   ├── vision_pipeline.py   # BarcodeReader · RegionDetector · OcrEngine · VisualEmbedder · PerceptualHasher
+│   │   ├── visual_index.py      # VisualIndexRepository (pgvector HNSW / pHash)
+│   │   ├── open_food_facts.py   # OpenFoodFactsClient
+│   │   ├── job_queue.py         # AnalysisJobQueue (enqueue / publish_event / subscribe_events)
 │   │   └── hasher.py            # PasswordHasher
 │   └── scoring/
 │       └── engine.py            # Motor determinista: misma entrada → mismo score
@@ -159,49 +174,53 @@ flowchart LR
 
 ---
 
-## 3. Flujo del análisis (foto → score)
+## 3. Flujo del análisis v2 (cascada de 5 etapas)
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant C as Cliente web o mobile
     participant API as POST /api/v1/analysis
+    participant R as Redis / Streams
+    participant DB as PostgreSQL + pgvector
     participant S3 as MinioStorage
-    participant G as GeminiVisionClient
-    participant E as Motor determinista domain/scoring/engine.py
-    participant R as Redis
-    participant DB as PostgreSQL
+    participant W as ocr-worker
+    participant E as Motor determinista + Claims Auditor
 
-    C->>API: multipart/form-data con imagen (jpeg/png/webp, comprimida a WebP en cliente, máx 8 MB)
+    C->>API: multipart image (+ barcode opcional, force_ocr=false)
     API->>S3: PUT imagen en bucket isfitness-media
-    API->>G: prompt + imagen, response_mime_type = application/json
-    G-->>API: JSON: product, ingredients, nutrition por porción
-    API->>API: validar y normalizar ExtractedProductData (schemas Pydantic)
-    API->>API: fingerprint = SHA-256 del JSON canónico extraído
-    alt fingerprint en Redis
-        API-->>C: 200 {analysis, cached: true} — sin re-puntuar
-    else fingerprint nuevo
-        API->>E: ExtractedProductData + IngredientRepository
-        E->>E: matching de ingredientes contra la BD (reglas de .docs/backend/scoring.md)
-        E->>E: score = clamp(50 + puntos_nutricionales − penalización_aditivos, 0, 100)
-        E-->>API: HealthScore {score, classification, warnings}
-        API->>DB: INSERT/SELECT Product por fingerprint (dedupe canónico)
-        API->>R: SET analysis:{fingerprint} TTL 7 días
-        API-->>C: 202 {analysis, cached: false}
-    end
-    opt Publicar al feed
-        C->>API: POST /api/v1/posts {product_id, content}
-        API->>DB: INSERT Post
-        API-->>C: 201 {post}
+    API->>R: Etapa 1: lookup SHA-256 / pHash
+    alt cache hit
+        API-->>C: 200 {analysis, cached: true, recognition_source: "cache"}
+    else barcode provisto o detectado
+        API->>DB: Etapa 2: lookup products.barcode (o fallback Open Food Facts)
+        API-->>C: 200 {analysis, cached: true/false, recognition_source: "barcode" | "open_food_facts"}
+    else !force_ocr y embedding visual coincide
+        API->>DB: Etapa 3: SigLIP 2 + pgvector HNSW
+        API-->>C: 200 {analysis, candidates[], requires_confirmation, disclaimer, recognition_source: "visual"}
+    else OCR asíncrono requerido
+        API->>DB: INSERT analysis_jobs (status: "queued")
+        API->>R: ENQUEUE payload en Redis Streams / ARQ
+        API-->>C: 202 {job_id, status: "queued"}
+        C->>API: GET /api/v1/analysis/jobs/{job_id}/stream (SSE)
+        W->>S3: GET imagen
+        W->>W: Etapa 4: RT-DETR/YOLOX + RapidOCR PP-OCRv5
+        opt ocr_confidence bajo
+            W->>W: Etapa 5: fallback VLM conectable
+        end
+        W->>E: Scoring + NOVA + Claims Auditor
+        W->>DB: Upsert Product + ProductVisualEmbedding + update analysis_jobs
+        W->>R: PUBLISH evento de estado
+        API-->>C: SSE event completed / needs_confirmation
     end
 ```
 
-Puntos clave del flujo:
+Puntos clave del flujo v2:
 
-1. **La IA solo extrae datos.** Gemini Vision se invoca con *JSON mode* (`response_mime_type: application/json` + schema estricto: `product{name, brand}`, `ingredients[]`, `nutrition` por porción). Nunca decide el score.
-2. **Huella de producto (`fingerprint`).** SHA-256 sobre el JSON canónico (nombre+marca normalizados, ingredientes ordenados, nutrición por porción redondeada a 1 decimal). Dos fotos distintas del mismo producto producen la misma huella → mismo `Product` en la BD y cache hit en Redis (`analysis:{fingerprint}`, TTL 7 días). Respuesta `200 cached: true` si es hit, `202 cached: false` si se acaba de analizar.
-3. **Motor determinista.** `engine.py` es una función pura: entrada (`ExtractedProductData` + lista de `Ingredient`) → salida (`HealthScore`). Sin llamadas de red, sin aleatoriedad, aritmética `Decimal`. El caso de uso `ScoreProduct` solo carga la tabla `ingredients` y llama a la función. Diseño completo en `.docs/backend/scoring.md`.
-4. **Publicación opcional.** El cliente recibe `analysis.product.id` y decide si crear un `Post` que lo referencie. El post usa el `Product` canónico deduplicado por huella, no una copia.
+1. **Fast-path (`200`) vs asíncrono (`202`):** cache exacto, código de barras y matches visuales confiables responden `200`; cuando se requiere OCR en CPU se devuelve `202` con `job_id`, observable vía `GET /api/v1/analysis/jobs/{job_id}` o SSE (`/stream`).
+2. **Transparencia visual:** todo match visual incluye `confidence`, `disclaimer` obligatorio y `requires_confirmation`. El cliente puede confirmar (`action: "confirm"`) o pedir re-análisis (`action: "force_ocr"`) en `POST /api/v1/analysis/jobs/{job_id}/confirm`.
+3. **Motor determinista + Claims Auditor:** `domain/scoring/` calcula score (`0..100`), `nova_group` (`1..4`) y `claim_alerts[]` de forma pura y reproducible.
+4. **Verificación comunitaria y alertas sociales:** los usuarios pueden enviar veredictos en `POST /api/v1/products/{id}/verify`, consultar `GET /api/v1/products/{id}/alternatives` y publicar posts tipados (`warning`, `misleading_claim`, `review`, `alternative`, `discovery`).
 
 ---
 
