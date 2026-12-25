@@ -1,17 +1,20 @@
-"""Mapeo entidad → DTO compartido entre casos de uso."""
 from __future__ import annotations
 
 from isfitness.application.dtos import (
     AnalysisDTO,
     AnalysisIngredientDTO,
+    AnalysisJobDTO,
     AnalysisProductRefDTO,
     AnalysisWarningDTO,
+    ClaimAlertDTO,
     CommentDTO,
     NutritionDTO,
     PostDTO,
     ProductRefDTO,
     UserRefDTO,
+    VisualCandidateDTO,
 )
+from isfitness.domain.entities.analysis_job import AnalysisJob
 from isfitness.domain.entities.comment import Comment
 from isfitness.domain.entities.post import Post
 from isfitness.domain.entities.product import Product
@@ -31,7 +34,6 @@ def product_ref(product: Product | None) -> ProductRefDTO | None:
 
 
 def build_analysis_dto(product: Product, *, cached: bool) -> AnalysisDTO:
-    """AnalysisDTO a partir del Product persistido (paths nuevo y cacheado)."""
     nutrition = product.nutrition
     return AnalysisDTO(
         fingerprint=f"sha256:{product.fingerprint}" if product.fingerprint else "",
@@ -65,6 +67,51 @@ def build_analysis_dto(product: Product, *, cached: bool) -> AnalysisDTO:
             for w in product.warnings
         ],
         cached=cached,
+        claim_alerts=[
+            ClaimAlertDTO(
+                code=a.code,
+                severity=a.severity,
+                claim_detected=a.claim_detected,
+                evidence=list(a.evidence),
+                explanation=a.explanation,
+            )
+            for a in product.claim_alerts
+        ],
+        nova_group=product.nova_group,
+        barcode=product.barcode,
+        category=product.category,
+        front_claims=list(product.front_claims),
+        verification_status=product.verification_status,
+        ocr_confidence=product.ocr_confidence,
+        recognition_source=product.recognition_source,
+        image_id=product.image_id,
+    )
+
+
+def build_analysis_job_dto(job: AnalysisJob) -> AnalysisJobDTO:
+    return AnalysisJobDTO(
+        id=job.id,
+        status=job.status,
+        image_id=job.image_id,
+        barcode=job.barcode,
+        result_product_id=job.result_product_id,
+        candidates=[
+            VisualCandidateDTO(
+                product_id=c.product_id,
+                name=c.name,
+                brand=c.brand,
+                score=c.score,
+                classification=c.classification,
+                similarity=c.similarity,
+                image_id=c.image_id,
+            )
+            for c in job.candidate_products
+        ],
+        ocr_provider=job.ocr_provider,
+        latency_ms=job.latency_ms,
+        error_code=job.error_code,
+        created_at=job.created_at,
+        updated_at=job.updated_at,
     )
 
 
@@ -75,6 +122,7 @@ def build_post_dto(
     comments_count: int,
     likes_count: int,
     liked_by_me: bool,
+    alternative_product: Product | None = None,
 ) -> PostDTO:
     return PostDTO(
         id=post.id,
@@ -86,6 +134,8 @@ def build_post_dto(
         likes_count=likes_count,
         liked_by_me=liked_by_me,
         created_at=post.created_at,
+        post_type=post.post_type,
+        alternative_product=product_ref(alternative_product),
     )
 
 

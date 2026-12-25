@@ -1,4 +1,3 @@
-"""GetPost: detalle con comments_count/likes_count/liked_by_me (200/404)."""
 from __future__ import annotations
 
 from isfitness.application.dtos import PostDTO
@@ -36,6 +35,11 @@ class GetPost:
         product = (
             await self._products.get(post.product_id) if post.product_id else None
         )
+        alternative_product = (
+            await self._products.get(post.alternative_product_id)
+            if post.alternative_product_id
+            else None
+        )
         comments_count = (await self._comments.count_by_posts([post.id])).get(post.id, 0)
         likes_count = (await self._likes.count_by_posts([post.id])).get(post.id, 0)
         liked_by_me = post.id in await self._likes.liked_post_ids(viewer_id, [post.id])
@@ -46,4 +50,5 @@ class GetPost:
             comments_count=comments_count,
             likes_count=likes_count,
             liked_by_me=liked_by_me,
+            alternative_product=alternative_product,
         )
