@@ -1,0 +1,739 @@
+[
+  {
+    "id": "arroz_integral_premium",
+    "front_lines": [
+      { "text": "Arroz Integral Premium", "confidence": 0.96, "bbox": [10, 10, 260, 40] },
+      { "text": "DoradoDelCampo", "confidence": 0.94, "bbox": [10, 45, 190, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: arroz blanco pulido, colorante caramelo iv (E150d), benzoato de sodio, sal.", "confidence": 0.93, "bbox": [10, 90, 380, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.95, "bbox": [10, 130, 240, 150] },
+      { "text": "Tamano de porcion: 50 g", "confidence": 0.94, "bbox": [10, 155, 220, 175] },
+      { "text": "Calorias: 180 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 0.5 g", "confidence": 0.92, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 0.0 g", "confidence": 0.92, "bbox": [10, 230, 210, 250] },
+      { "text": "Sodio: 290 mg", "confidence": 0.94, "bbox": [10, 255, 180, 275] },
+      { "text": "Grasas saturadas: 0.4 g", "confidence": 0.93, "bbox": [10, 280, 210, 300] },
+      { "text": "Fibra dietetica: 1.0 g", "confidence": 0.93, "bbox": [10, 305, 200, 325] },
+      { "text": "Proteinas: 3.5 g", "confidence": 0.94, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Arroz Integral Premium",
+      "brand": "DoradoDelCampo",
+      "ingredients": ["arroz blanco pulido", "colorante caramelo iv (E150d)", "benzoato de sodio", "sal"],
+      "nutrition": {
+        "serving_size": "50 g",
+        "calories_kcal": 180.0,
+        "sugars_g": 0.5,
+        "added_sugars_g": 0.0,
+        "sodium_mg": 290.0,
+        "saturated_fat_g": 0.4,
+        "fiber_g": 1.0,
+        "protein_g": 3.5
+      },
+      "expected_risky_names": ["caramelo de sulfito amonico", "benzoato de sodio"],
+      "expected_claim_codes": ["MISLEADING_WHOLE_GRAIN"],
+      "expected_nova": 4
+    }
+  },
+  {
+    "id": "pan_100_integral",
+    "front_lines": [
+      { "text": "Pan 100% Integral", "confidence": 0.95, "bbox": [10, 10, 230, 40] },
+      { "text": "HornoSol", "confidence": 0.93, "bbox": [10, 45, 130, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: harina de trigo enriquecida (harina, hierro, niacina), jarabe de maiz, caramelo amonico (E150c), sal.", "confidence": 0.91, "bbox": [10, 90, 400, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.95, "bbox": [10, 130, 240, 150] },
+      { "text": "Porcion: 45 g", "confidence": 0.94, "bbox": [10, 155, 160, 175] },
+      { "text": "Calorias: 130 kcal", "confidence": 0.94, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 4.5 g", "confidence": 0.93, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 3.5 g", "confidence": 0.93, "bbox": [10, 230, 210, 250] },
+      { "text": "Sodio: 220 mg", "confidence": 0.94, "bbox": [10, 255, 180, 275] },
+      { "text": "Grasas saturadas: 0.5 g", "confidence": 0.92, "bbox": [10, 280, 210, 300] },
+      { "text": "Fibra dietetica: 1.5 g", "confidence": 0.93, "bbox": [10, 305, 200, 325] },
+      { "text": "Proteinas: 4.0 g", "confidence": 0.94, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Pan 100% Integral",
+      "brand": "HornoSol",
+      "ingredients": ["harina de trigo enriquecida (harina, hierro, niacina)", "jarabe de maiz", "caramelo amonico (E150c)", "sal"],
+      "nutrition": {
+        "serving_size": "45 g",
+        "calories_kcal": 130.0,
+        "sugars_g": 4.5,
+        "added_sugars_g": 3.5,
+        "sodium_mg": 220.0,
+        "saturated_fat_g": 0.5,
+        "fiber_g": 1.5,
+        "protein_g": 4.0
+      },
+      "expected_risky_names": ["jarabe de maiz", "caramelo amonico"],
+      "expected_claim_codes": ["MISLEADING_WHOLE_GRAIN"],
+      "expected_nova": 4
+    }
+  },
+  {
+    "id": "yogur_0_sin_azucar",
+    "front_lines": [
+      { "text": "Yogur 0% Sin Azucar", "confidence": 0.95, "bbox": [10, 10, 240, 40] },
+      { "text": "LacteoVital", "confidence": 0.94, "bbox": [10, 45, 160, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: leche descremada, maltodextrina, aspartamo (E951), cultivos lacticos.", "confidence": 0.92, "bbox": [10, 90, 390, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.94, "bbox": [10, 130, 240, 150] },
+      { "text": "Porcion: 125 g", "confidence": 0.94, "bbox": [10, 155, 170, 175] },
+      { "text": "Calorias: 65 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 4.2 g", "confidence": 0.92, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 0.0 g", "confidence": 0.92, "bbox": [10, 230, 210, 250] },
+      { "text": "Sodio: 60 mg", "confidence": 0.95, "bbox": [10, 255, 180, 275] },
+      { "text": "Grasas saturadas: 0.1 g", "confidence": 0.92, "bbox": [10, 280, 210, 300] },
+      { "text": "Fibra: 0.0 g", "confidence": 0.93, "bbox": [10, 305, 170, 325] },
+      { "text": "Proteinas: 5.5 g", "confidence": 0.94, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Yogur 0% Sin Azucar",
+      "brand": "LacteoVital",
+      "ingredients": ["leche descremada", "maltodextrina", "aspartamo (E951)", "cultivos lacticos"],
+      "nutrition": {
+        "serving_size": "125 g",
+        "calories_kcal": 65.0,
+        "sugars_g": 4.2,
+        "added_sugars_g": 0.0,
+        "sodium_mg": 60.0,
+        "saturated_fat_g": 0.1,
+        "fiber_g": 0.0,
+        "protein_g": 5.5
+      },
+      "expected_risky_names": ["aspartamo"],
+      "expected_claim_codes": ["MISLEADING_SUGAR_FREE"],
+      "expected_nova": 4
+    }
+  },
+  {
+    "id": "galletas_100_naturales",
+    "front_lines": [
+      { "text": "Galletas 100% Naturales", "confidence": 0.94, "bbox": [10, 10, 260, 40] },
+      { "text": "DulceBrisa", "confidence": 0.92, "bbox": [10, 45, 160, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: harina de trigo, azucar, aceite de palma, bht (E321), tar-", "confidence": 0.90, "bbox": [10, 90, 390, 115] },
+      { "text": "trazina (E102), sal.", "confidence": 0.90, "bbox": [10, 116, 200, 138] },
+      { "text": "Informacion nutricional", "confidence": 0.95, "bbox": [10, 145, 240, 165] },
+      { "text": "Porcion: 30 g", "confidence": 0.94, "bbox": [10, 170, 160, 190] },
+      { "text": "Calorias: 150 kcal", "confidence": 0.95, "bbox": [10, 195, 190, 215] },
+      { "text": "Azucares totales: 9.0 g", "confidence": 0.93, "bbox": [10, 220, 210, 240] },
+      { "text": "Azucares anadidos: 8.5 g", "confidence": 0.93, "bbox": [10, 245, 210, 265] },
+      { "text": "Sodio: 140 mg", "confidence": 0.94, "bbox": [10, 270, 180, 290] },
+      { "text": "Grasas saturadas: 3.5 g", "confidence": 0.92, "bbox": [10, 295, 210, 315] },
+      { "text": "Fibra: 0.8 g", "confidence": 0.93, "bbox": [10, 320, 170, 340] },
+      { "text": "Proteinas: 2.0 g", "confidence": 0.94, "bbox": [10, 345, 180, 365] }
+    ],
+    "ground_truth": {
+      "name": "Galletas 100% Naturales",
+      "brand": "DulceBrisa",
+      "ingredients": ["harina de trigo", "azucar", "aceite de palma", "bht (E321)", "tartrazina (E102)", "sal"],
+      "nutrition": {
+        "serving_size": "30 g",
+        "calories_kcal": 150.0,
+        "sugars_g": 9.0,
+        "added_sugars_g": 8.5,
+        "sodium_mg": 140.0,
+        "saturated_fat_g": 3.5,
+        "fiber_g": 0.8,
+        "protein_g": 2.0
+      },
+      "expected_risky_names": ["aceite de palma", "bht", "tartrazina"],
+      "expected_claim_codes": ["MISLEADING_NATURAL_CLAIM"],
+      "expected_nova": 4
+    }
+  },
+  {
+    "id": "barrita_alto_proteina",
+    "front_lines": [
+      { "text": "Barrita Alto en Proteina", "confidence": 0.96, "bbox": [10, 10, 270, 40] },
+      { "text": "PowerPeak", "confidence": 0.95, "bbox": [10, 45, 150, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: avena, azucar, jarabe de maiz, mani, cacao en polvo.", "confidence": 0.93, "bbox": [10, 90, 390, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.95, "bbox": [10, 130, 240, 150] },
+      { "text": "Porcion: 40 g", "confidence": 0.94, "bbox": [10, 155, 160, 175] },
+      { "text": "Calorias: 190 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 14.0 g", "confidence": 0.93, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 12.0 g", "confidence": 0.93, "bbox": [10, 230, 210, 250] },
+      { "text": "Sodio: 95 mg", "confidence": 0.94, "bbox": [10, 255, 180, 275] },
+      { "text": "Grasas saturadas: 2.0 g", "confidence": 0.92, "bbox": [10, 280, 210, 300] },
+      { "text": "Fibra: 2.0 g", "confidence": 0.93, "bbox": [10, 305, 170, 325] },
+      { "text": "Proteinas: 5.0 g", "confidence": 0.94, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Barrita Alto en Proteina",
+      "brand": "PowerPeak",
+      "ingredients": ["avena", "azucar", "jarabe de maiz", "mani", "cacao en polvo"],
+      "nutrition": {
+        "serving_size": "40 g",
+        "calories_kcal": 190.0,
+        "sugars_g": 14.0,
+        "added_sugars_g": 12.0,
+        "sodium_mg": 95.0,
+        "saturated_fat_g": 2.0,
+        "fiber_g": 2.0,
+        "protein_g": 5.0
+      },
+      "expected_risky_names": ["jarabe de maiz"],
+      "expected_claim_codes": ["MISLEADING_HIGH_PROTEIN"],
+      "expected_nova": 4
+    }
+  },
+  {
+    "id": "snack_light_horneado",
+    "front_lines": [
+      { "text": "Snack Light Horneado", "confidence": 0.95, "bbox": [10, 10, 250, 40] },
+      { "text": "CrunchiFit", "confidence": 0.93, "bbox": [10, 45, 160, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: harina de maiz, aceite de girasol, sal, glutamato monosodico (E621).", "confidence": 0.92, "bbox": [10, 90, 400, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.95, "bbox": [10, 130, 240, 150] },
+      { "text": "Porcion: 35 g", "confidence": 0.94, "bbox": [10, 155, 160, 175] },
+      { "text": "Calorias: 145 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 1.5 g", "confidence": 0.92, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 0.0 g", "confidence": 0.92, "bbox": [10, 230, 210, 250] },
+      { "text": "Sodio: 620 mg", "confidence": 0.95, "bbox": [10, 255, 180, 275] },
+      { "text": "Grasas saturadas: 1.2 g", "confidence": 0.93, "bbox": [10, 280, 210, 300] },
+      { "text": "Fibra: 1.5 g", "confidence": 0.93, "bbox": [10, 305, 170, 325] },
+      { "text": "Proteinas: 2.5 g", "confidence": 0.94, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Snack Light Horneado",
+      "brand": "CrunchiFit",
+      "ingredients": ["harina de maiz", "aceite de girasol", "sal", "glutamato monosodico (E621)"],
+      "nutrition": {
+        "serving_size": "35 g",
+        "calories_kcal": 145.0,
+        "sugars_g": 1.5,
+        "added_sugars_g": 0.0,
+        "sodium_mg": 620.0,
+        "saturated_fat_g": 1.2,
+        "fiber_g": 1.5,
+        "protein_g": 2.5
+      },
+      "expected_risky_names": [],
+      "expected_claim_codes": ["MISLEADING_HEALTH_HALO"],
+      "expected_nova": 4
+    }
+  },
+  {
+    "id": "cereal_artesanal_integral",
+    "front_lines": [
+      { "text": "Cereal Artesanal Integral", "confidence": 0.95, "bbox": [10, 10, 270, 40] },
+      { "text": "ValleDorado", "confidence": 0.93, "bbox": [10, 45, 160, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: arroz blanco refinado, dextrosa, colorante artificial, rojo allura (E129).", "confidence": 0.91, "bbox": [10, 90, 400, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.95, "bbox": [10, 130, 240, 150] },
+      { "text": "Porcion: 30 g", "confidence": 0.94, "bbox": [10, 155, 160, 175] },
+      { "text": "Calorias: 120 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 10.5 g", "confidence": 0.93, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 10.0 g", "confidence": 0.93, "bbox": [10, 230, 210, 250] },
+      { "text": "Sodio: 160 mg", "confidence": 0.94, "bbox": [10, 255, 180, 275] },
+      { "text": "Grasas saturadas: 0.3 g", "confidence": 0.92, "bbox": [10, 280, 210, 300] },
+      { "text": "Fibra: 0.6 g", "confidence": 0.93, "bbox": [10, 305, 170, 325] },
+      { "text": "Proteinas: 2.0 g", "confidence": 0.94, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Cereal Artesanal Integral",
+      "brand": "ValleDorado",
+      "ingredients": ["arroz blanco refinado", "dextrosa", "colorante artificial", "rojo allura (E129)"],
+      "nutrition": {
+        "serving_size": "30 g",
+        "calories_kcal": 120.0,
+        "sugars_g": 10.5,
+        "added_sugars_g": 10.0,
+        "sodium_mg": 160.0,
+        "saturated_fat_g": 0.3,
+        "fiber_g": 0.6,
+        "protein_g": 2.0
+      },
+      "expected_risky_names": ["colorante artificial"],
+      "expected_claim_codes": ["MISLEADING_WHOLE_GRAIN", "MISLEADING_NATURAL_CLAIM"],
+      "expected_nova": 4
+    }
+  },
+  {
+    "id": "bebida_natural_zero",
+    "front_lines": [
+      { "text": "Bebida Natural Zero Sugar", "confidence": 0.95, "bbox": [10, 10, 280, 40] },
+      { "text": "AquaFresh", "confidence": 0.94, "bbox": [10, 45, 150, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: agua carbonatada, acesulfamo k (E950), sucralosa (E955), benzoato de sodio (E211).", "confidence": 0.92, "bbox": [10, 90, 410, 120] },
+      { "text": "Informacion nutricional por 100 ml", "confidence": 0.95, "bbox": [10, 130, 280, 150] },
+      { "text": "Porcion: 250 ml", "confidence": 0.94, "bbox": [10, 155, 170, 175] },
+      { "text": "Calorias: 0 kcal", "confidence": 0.95, "bbox": [10, 180, 180, 200] },
+      { "text": "Azucares totales: 0.0 g", "confidence": 0.94, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 0.0 g", "confidence": 0.94, "bbox": [10, 230, 210, 250] },
+      { "text": "Sodio: 12 mg", "confidence": 0.94, "bbox": [10, 255, 170, 275] },
+      { "text": "Grasas saturadas: 0.0 g", "confidence": 0.94, "bbox": [10, 280, 210, 300] },
+      { "text": "Fibra: 0.0 g", "confidence": 0.94, "bbox": [10, 305, 170, 325] },
+      { "text": "Proteinas: 0.0 g", "confidence": 0.94, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Bebida Natural Zero Sugar",
+      "brand": "AquaFresh",
+      "ingredients": ["agua carbonatada", "acesulfamo k (E950)", "sucralosa (E955)", "benzoato de sodio (E211)"],
+      "nutrition": {
+        "serving_size": "250 ml",
+        "calories_kcal": 0.0,
+        "sugars_g": 0.0,
+        "added_sugars_g": 0.0,
+        "sodium_mg": 30.0,
+        "saturated_fat_g": 0.0,
+        "fiber_g": 0.0,
+        "protein_g": 0.0
+      },
+      "expected_risky_names": ["acesulfamo k", "sucralosa", "benzoato de sodio"],
+      "expected_claim_codes": ["MISLEADING_SUGAR_FREE", "MISLEADING_NATURAL_CLAIM"],
+      "expected_nova": 4
+    }
+  },
+  {
+    "id": "salsa_sin_conservantes",
+    "front_lines": [
+      { "text": "Salsa Sin Conservantes", "confidence": 0.95, "bbox": [10, 10, 260, 40] },
+      { "text": "LaHuerta", "confidence": 0.93, "bbox": [10, 45, 140, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: tomate, agua, sal, sorbato de potasio (E202), nitrito de sodio (E250).", "confidence": 0.92, "bbox": [10, 90, 400, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.94, "bbox": [10, 130, 240, 150] },
+      { "text": "Porcion: 30 g", "confidence": 0.94, "bbox": [10, 155, 160, 175] },
+      { "text": "Calorias: 25 kcal", "confidence": 0.94, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 2.0 g", "confidence": 0.93, "bbox": [10, 205, 210, 225] },
+      { "text": "Sodio: 210 mg", "confidence": 0.94, "bbox": [10, 230, 180, 250] },
+      { "text": "Grasas saturadas: 0.0 g", "confidence": 0.93, "bbox": [10, 255, 210, 275] },
+      { "text": "Fibra: 0.8 g", "confidence": 0.93, "bbox": [10, 280, 170, 300] },
+      { "text": "Proteinas: 0.5 g", "confidence": 0.94, "bbox": [10, 305, 180, 325] }
+    ],
+    "ground_truth": {
+      "name": "Salsa Sin Conservantes",
+      "brand": "LaHuerta",
+      "ingredients": ["tomate", "agua", "sal", "sorbato de potasio (E202)", "nitrito de sodio (E250)"],
+      "nutrition": {
+        "serving_size": "30 g",
+        "calories_kcal": 25.0,
+        "sugars_g": 2.0,
+        "added_sugars_g": null,
+        "sodium_mg": 210.0,
+        "saturated_fat_g": 0.0,
+        "fiber_g": 0.8,
+        "protein_g": 0.5
+      },
+      "expected_risky_names": ["nitrito de sodio"],
+      "expected_claim_codes": ["MISLEADING_NATURAL_CLAIM"],
+      "expected_nova": 4
+    }
+  },
+  {
+    "id": "granola_light_integral",
+    "front_lines": [
+      { "text": "Granola Light Integral", "confidence": 0.95, "bbox": [10, 10, 260, 40] },
+      { "text": "NatuMix", "confidence": 0.93, "bbox": [10, 45, 130, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: hojuelas de avena, jarabe de glucosa, azucar, aceite de palma.", "confidence": 0.92, "bbox": [10, 90, 400, 120] },
+      { "text": "Informacion nutricional por 100 g", "confidence": 0.94, "bbox": [10, 130, 280, 150] },
+      { "text": "Porcion: 40 g", "confidence": 0.94, "bbox": [10, 155, 160, 175] },
+      { "text": "Calorias: 450 kcal", "confidence": 0.94, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 35.0 g", "confidence": 0.93, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 30.0 g", "confidence": 0.93, "bbox": [10, 230, 210, 250] },
+      { "text": "Sodio: 250 mg", "confidence": 0.94, "bbox": [10, 255, 180, 275] },
+      { "text": "Grasas saturadas: 8.5 g", "confidence": 0.93, "bbox": [10, 280, 210, 300] },
+      { "text": "Fibra: 4.0 g", "confidence": 0.93, "bbox": [10, 305, 170, 325] },
+      { "text": "Proteinas: 7.5 g", "confidence": 0.94, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Granola Light Integral",
+      "brand": "NatuMix",
+      "ingredients": ["hojuelas de avena", "jarabe de glucosa", "azucar", "aceite de palma"],
+      "nutrition": {
+        "serving_size": "40 g",
+        "calories_kcal": 180.0,
+        "sugars_g": 14.0,
+        "added_sugars_g": 12.0,
+        "sodium_mg": 100.0,
+        "saturated_fat_g": 3.4,
+        "fiber_g": 1.6,
+        "protein_g": 3.0
+      },
+      "expected_risky_names": ["jarabe de glucosa", "aceite de palma"],
+      "expected_claim_codes": ["MISLEADING_WHOLE_GRAIN", "MISLEADING_HEALTH_HALO"],
+      "expected_nova": 4
+    }
+  },
+  {
+    "id": "arroz_integral_organico",
+    "front_lines": [
+      { "text": "Arroz Integral Organico", "confidence": 0.96, "bbox": [10, 10, 270, 40] },
+      { "text": "BioGrano", "confidence": 0.95, "bbox": [10, 45, 140, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: arroz integral grano entero.", "confidence": 0.95, "bbox": [10, 90, 320, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.95, "bbox": [10, 130, 240, 150] },
+      { "text": "Porcion: 50 g", "confidence": 0.95, "bbox": [10, 155, 160, 175] },
+      { "text": "Calorias: 175 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 0.4 g", "confidence": 0.94, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 0.0 g", "confidence": 0.94, "bbox": [10, 230, 210, 250] },
+      { "text": "Sodio: 5 mg", "confidence": 0.95, "bbox": [10, 255, 160, 275] },
+      { "text": "Grasas saturadas: 0.3 g", "confidence": 0.94, "bbox": [10, 280, 210, 300] },
+      { "text": "Fibra dietetica: 4.0 g", "confidence": 0.94, "bbox": [10, 305, 200, 325] },
+      { "text": "Proteinas: 4.0 g", "confidence": 0.95, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Arroz Integral Organico",
+      "brand": "BioGrano",
+      "ingredients": ["arroz integral grano entero"],
+      "nutrition": {
+        "serving_size": "50 g",
+        "calories_kcal": 175.0,
+        "sugars_g": 0.4,
+        "added_sugars_g": 0.0,
+        "sodium_mg": 5.0,
+        "saturated_fat_g": 0.3,
+        "fiber_g": 4.0,
+        "protein_g": 4.0
+      },
+      "expected_risky_names": [],
+      "expected_claim_codes": [],
+      "expected_nova": 1
+    }
+  },
+  {
+    "id": "yogur_griego_natural",
+    "front_lines": [
+      { "text": "Yogur Griego Natural", "confidence": 0.96, "bbox": [10, 10, 250, 40] },
+      { "text": "CampoPuro", "confidence": 0.94, "bbox": [10, 45, 150, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: leche entera pasteurizada, cultivos lacticos vivos.", "confidence": 0.94, "bbox": [10, 90, 380, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.95, "bbox": [10, 130, 240, 150] },
+      { "text": "Porcion: 150 g", "confidence": 0.95, "bbox": [10, 155, 170, 175] },
+      { "text": "Calorias: 130 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 5.0 g", "confidence": 0.93, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 0.0 g", "confidence": 0.94, "bbox": [10, 230, 210, 250] },
+      { "text": "Sodio: 55 mg", "confidence": 0.95, "bbox": [10, 255, 170, 275] },
+      { "text": "Grasas saturadas: 4.5 g", "confidence": 0.93, "bbox": [10, 280, 210, 300] },
+      { "text": "Fibra: 0.0 g", "confidence": 0.94, "bbox": [10, 305, 170, 325] },
+      { "text": "Proteinas: 14.0 g", "confidence": 0.95, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Yogur Griego Natural",
+      "brand": "CampoPuro",
+      "ingredients": ["leche entera pasteurizada", "cultivos lacticos vivos"],
+      "nutrition": {
+        "serving_size": "150 g",
+        "calories_kcal": 130.0,
+        "sugars_g": 5.0,
+        "added_sugars_g": 0.0,
+        "sodium_mg": 55.0,
+        "saturated_fat_g": 4.5,
+        "fiber_g": 0.0,
+        "protein_g": 14.0
+      },
+      "expected_risky_names": [],
+      "expected_claim_codes": [],
+      "expected_nova": 1
+    }
+  },
+  {
+    "id": "avena_integral",
+    "front_lines": [
+      { "text": "Avena Integral", "confidence": 0.97, "bbox": [10, 10, 190, 40] },
+      { "text": "SierraVerde", "confidence": 0.95, "bbox": [10, 45, 150, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: hojuelas de avena integral.", "confidence": 0.95, "bbox": [10, 90, 320, 120] },
+      { "text": "Informacion nutricional por 100 g", "confidence": 0.95, "bbox": [10, 130, 280, 150] },
+      { "text": "Porcion: 40 g", "confidence": 0.95, "bbox": [10, 155, 160, 175] },
+      { "text": "Calorias: 375 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 1.0 g", "confidence": 0.94, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 0.0 g", "confidence": 0.94, "bbox": [10, 230, 210, 250] },
+      { "text": "Sodio: 5 mg", "confidence": 0.95, "bbox": [10, 255, 160, 275] },
+      { "text": "Grasas saturadas: 1.25 g", "confidence": 0.93, "bbox": [10, 280, 220, 300] },
+      { "text": "Fibra dietetica: 12.5 g", "confidence": 0.94, "bbox": [10, 305, 210, 325] },
+      { "text": "Proteinas: 12.5 g", "confidence": 0.95, "bbox": [10, 330, 190, 350] }
+    ],
+    "ground_truth": {
+      "name": "Avena Integral",
+      "brand": "SierraVerde",
+      "ingredients": ["hojuelas de avena integral"],
+      "nutrition": {
+        "serving_size": "40 g",
+        "calories_kcal": 150.0,
+        "sugars_g": 0.4,
+        "added_sugars_g": 0.0,
+        "sodium_mg": 2.0,
+        "saturated_fat_g": 0.5,
+        "fiber_g": 5.0,
+        "protein_g": 5.0
+      },
+      "expected_risky_names": [],
+      "expected_claim_codes": [],
+      "expected_nova": 1
+    }
+  },
+  {
+    "id": "lentejas_cocidas",
+    "front_lines": [
+      { "text": "Lentejas Cocidas", "confidence": 0.96, "bbox": [10, 10, 210, 40] },
+      { "text": "CasaBlanca", "confidence": 0.94, "bbox": [10, 45, 150, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: lentejas, agua, sal.", "confidence": 0.95, "bbox": [10, 90, 280, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.95, "bbox": [10, 130, 240, 150] },
+      { "text": "Porcion: 130 g", "confidence": 0.95, "bbox": [10, 155, 170, 175] },
+      { "text": "Calorias: 120 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 1.5 g", "confidence": 0.93, "bbox": [10, 205, 210, 225] },
+      { "text": "Sodio: 190 mg", "confidence": 0.94, "bbox": [10, 230, 180, 250] },
+      { "text": "Grasas saturadas: 0.1 g", "confidence": 0.93, "bbox": [10, 255, 210, 275] },
+      { "text": "Fibra dietetica: 6.0 g", "confidence": 0.94, "bbox": [10, 280, 200, 300] },
+      { "text": "Proteinas: 9.0 g", "confidence": 0.95, "bbox": [10, 305, 180, 325] }
+    ],
+    "ground_truth": {
+      "name": "Lentejas Cocidas",
+      "brand": "CasaBlanca",
+      "ingredients": ["lentejas", "agua", "sal"],
+      "nutrition": {
+        "serving_size": "130 g",
+        "calories_kcal": 120.0,
+        "sugars_g": 1.5,
+        "added_sugars_g": null,
+        "sodium_mg": 190.0,
+        "saturated_fat_g": 0.1,
+        "fiber_g": 6.0,
+        "protein_g": 9.0
+      },
+      "expected_risky_names": [],
+      "expected_claim_codes": [],
+      "expected_nova": 3
+    }
+  },
+  {
+    "id": "proteina_whey_sin_azucar",
+    "front_lines": [
+      { "text": "Proteina Whey Sin Azucar", "confidence": 0.96, "bbox": [10, 10, 270, 40] },
+      { "text": "IronLabs", "confidence": 0.95, "bbox": [10, 45, 130, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: concentrado de suero de leche, cacao en polvo.", "confidence": 0.94, "bbox": [10, 90, 380, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.95, "bbox": [10, 130, 240, 150] },
+      { "text": "Porcion: 30 g", "confidence": 0.95, "bbox": [10, 155, 160, 175] },
+      { "text": "Calorias: 120 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 1.0 g", "confidence": 0.94, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 0.0 g", "confidence": 0.94, "bbox": [10, 230, 210, 250] },
+      { "text": "Sodio: 55 mg", "confidence": 0.95, "bbox": [10, 255, 170, 275] },
+      { "text": "Grasas saturadas: 1.0 g", "confidence": 0.93, "bbox": [10, 280, 210, 300] },
+      { "text": "Fibra: 1.0 g", "confidence": 0.93, "bbox": [10, 305, 170, 325] },
+      { "text": "Proteinas: 24.0 g", "confidence": 0.95, "bbox": [10, 330, 190, 350] }
+    ],
+    "ground_truth": {
+      "name": "Proteina Whey Sin Azucar",
+      "brand": "IronLabs",
+      "ingredients": ["concentrado de suero de leche", "cacao en polvo"],
+      "nutrition": {
+        "serving_size": "30 g",
+        "calories_kcal": 120.0,
+        "sugars_g": 1.0,
+        "added_sugars_g": 0.0,
+        "sodium_mg": 55.0,
+        "saturated_fat_g": 1.0,
+        "fiber_g": 1.0,
+        "protein_g": 24.0
+      },
+      "expected_risky_names": [],
+      "expected_claim_codes": [],
+      "expected_nova": 1
+    }
+  },
+  {
+    "id": "aceite_oliva_extra_virgen",
+    "front_lines": [
+      { "text": "Aceite de Oliva Extra Virgen", "confidence": 0.96, "bbox": [10, 10, 290, 40] },
+      { "text": "OlivarSur", "confidence": 0.94, "bbox": [10, 45, 140, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: aceite de oliva extra virgen.", "confidence": 0.95, "bbox": [10, 90, 340, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.95, "bbox": [10, 130, 240, 150] },
+      { "text": "Porcion: 15 ml", "confidence": 0.95, "bbox": [10, 155, 170, 175] },
+      { "text": "Calorias: 120 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 0.0 g", "confidence": 0.95, "bbox": [10, 205, 210, 225] },
+      { "text": "Sodio: 0 mg", "confidence": 0.95, "bbox": [10, 230, 160, 250] },
+      { "text": "Grasas saturadas: 2.0 g", "confidence": 0.94, "bbox": [10, 255, 210, 275] },
+      { "text": "Proteinas: 0.0 g", "confidence": 0.95, "bbox": [10, 280, 180, 300] }
+    ],
+    "ground_truth": {
+      "name": "Aceite de Oliva Extra Virgen",
+      "brand": "OlivarSur",
+      "ingredients": ["aceite de oliva extra virgen"],
+      "nutrition": {
+        "serving_size": "15 ml",
+        "calories_kcal": 120.0,
+        "sugars_g": 0.0,
+        "added_sugars_g": null,
+        "sodium_mg": 0.0,
+        "saturated_fat_g": 2.0,
+        "fiber_g": null,
+        "protein_g": 0.0
+      },
+      "expected_risky_names": [],
+      "expected_claim_codes": [],
+      "expected_nova": 2
+    }
+  },
+  {
+    "id": "almendras_naturales",
+    "front_lines": [
+      { "text": "Almendras Naturales", "confidence": 0.96, "bbox": [10, 10, 240, 40] },
+      { "text": "NuezAlta", "confidence": 0.94, "bbox": [10, 45, 130, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: almendras enteras tostadas.", "confidence": 0.95, "bbox": [10, 90, 330, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.95, "bbox": [10, 130, 240, 150] },
+      { "text": "Porcion: 28 g", "confidence": 0.95, "bbox": [10, 155, 160, 175] },
+      { "text": "Calorias: 165 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 1.2 g", "confidence": 0.93, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 0.0 g", "confidence": 0.94, "bbox": [10, 230, 210, 250] },
+      { "text": "Sodio: 1 mg", "confidence": 0.95, "bbox": [10, 255, 160, 275] },
+      { "text": "Grasas saturadas: 1.1 g", "confidence": 0.93, "bbox": [10, 280, 210, 300] },
+      { "text": "Fibra dietetica: 3.5 g", "confidence": 0.94, "bbox": [10, 305, 200, 325] },
+      { "text": "Proteinas: 6.0 g", "confidence": 0.95, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Almendras Naturales",
+      "brand": "NuezAlta",
+      "ingredients": ["almendras enteras tostadas"],
+      "nutrition": {
+        "serving_size": "28 g",
+        "calories_kcal": 165.0,
+        "sugars_g": 1.2,
+        "added_sugars_g": 0.0,
+        "sodium_mg": 1.0,
+        "saturated_fat_g": 1.1,
+        "fiber_g": 3.5,
+        "protein_g": 6.0
+      },
+      "expected_risky_names": [],
+      "expected_claim_codes": [],
+      "expected_nova": 1
+    }
+  },
+  {
+    "id": "tostadas_maiz_integral",
+    "front_lines": [
+      { "text": "Tostadas de Maiz Integral", "confidence": 0.95, "bbox": [10, 10, 270, 40] },
+      { "text": "MilpaReal", "confidence": 0.94, "bbox": [10, 45, 140, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredientes: maiz integral nixtamalizado, agua, sal.", "confidence": 0.94, "bbox": [10, 90, 370, 120] },
+      { "text": "Informacion nutricional", "confidence": 0.95, "bbox": [10, 130, 240, 150] },
+      { "text": "Porcion: 30 g", "confidence": 0.95, "bbox": [10, 155, 160, 175] },
+      { "text": "Calorias: 110 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Azucares totales: 0.5 g", "confidence": 0.94, "bbox": [10, 205, 210, 225] },
+      { "text": "Azucares anadidos: 0.0 g", "confidence": 0.94, "bbox": [10, 230, 210, 250] },
+      { "text": "Sal: 0.25 g", "confidence": 0.94, "bbox": [10, 255, 160, 275] },
+      { "text": "Grasas saturadas: 0.3 g", "confidence": 0.93, "bbox": [10, 280, 210, 300] },
+      { "text": "Fibra dietetica: 3.5 g", "confidence": 0.94, "bbox": [10, 305, 200, 325] },
+      { "text": "Proteinas: 3.0 g", "confidence": 0.95, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Tostadas de Maiz Integral",
+      "brand": "MilpaReal",
+      "ingredients": ["maiz integral nixtamalizado", "agua", "sal"],
+      "nutrition": {
+        "serving_size": "30 g",
+        "calories_kcal": 110.0,
+        "sugars_g": 0.5,
+        "added_sugars_g": 0.0,
+        "sodium_mg": 100.0,
+        "saturated_fat_g": 0.3,
+        "fiber_g": 3.5,
+        "protein_g": 3.0
+      },
+      "expected_risky_names": [],
+      "expected_claim_codes": [],
+      "expected_nova": 3
+    }
+  },
+  {
+    "id": "greek_style_protein_bowl",
+    "front_lines": [
+      { "text": "Greek Style Protein Bowl", "confidence": 0.96, "bbox": [10, 10, 270, 40] },
+      { "text": "NorthDairy", "confidence": 0.94, "bbox": [10, 45, 150, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredients: pasteurized milk, live active cultures.", "confidence": 0.95, "bbox": [10, 90, 370, 120] },
+      { "text": "Nutrition Facts", "confidence": 0.96, "bbox": [10, 130, 210, 150] },
+      { "text": "Serving size: 170 g", "confidence": 0.95, "bbox": [10, 155, 190, 175] },
+      { "text": "Calories: 130 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Total sugars: 2.0 g", "confidence": 0.94, "bbox": [10, 205, 200, 225] },
+      { "text": "Includes 0.0 g added sugars", "confidence": 0.94, "bbox": [10, 230, 240, 250] },
+      { "text": "Sodium: 60 mg", "confidence": 0.95, "bbox": [10, 255, 170, 275] },
+      { "text": "Saturated fat: 0.5 g", "confidence": 0.94, "bbox": [10, 280, 200, 300] },
+      { "text": "Dietary fiber: 0.0 g", "confidence": 0.94, "bbox": [10, 305, 200, 325] },
+      { "text": "Protein: 18.0 g", "confidence": 0.95, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Greek Style Protein Bowl",
+      "brand": "NorthDairy",
+      "ingredients": ["pasteurized milk", "live active cultures"],
+      "nutrition": {
+        "serving_size": "170 g",
+        "calories_kcal": 130.0,
+        "sugars_g": 2.0,
+        "added_sugars_g": 0.0,
+        "sodium_mg": 60.0,
+        "saturated_fat_g": 0.5,
+        "fiber_g": 0.0,
+        "protein_g": 18.0
+      },
+      "expected_risky_names": [],
+      "expected_claim_codes": [],
+      "expected_nova": 1
+    }
+  },
+  {
+    "id": "organic_rolled_oats",
+    "front_lines": [
+      { "text": "Organic Rolled Oats", "confidence": 0.97, "bbox": [10, 10, 240, 40] },
+      { "text": "GreenMill", "confidence": 0.95, "bbox": [10, 45, 140, 70] }
+    ],
+    "ocr_lines": [
+      { "text": "Ingredients: whole grain rolled oats.", "confidence": 0.95, "bbox": [10, 90, 320, 120] },
+      { "text": "Nutrition Facts per 100 g", "confidence": 0.96, "bbox": [10, 130, 240, 150] },
+      { "text": "Serving size: 40 g", "confidence": 0.95, "bbox": [10, 155, 190, 175] },
+      { "text": "Calories: 380 kcal", "confidence": 0.95, "bbox": [10, 180, 190, 200] },
+      { "text": "Total sugars: 1.0 g", "confidence": 0.94, "bbox": [10, 205, 200, 225] },
+      { "text": "Added sugars: 0.0 g", "confidence": 0.94, "bbox": [10, 230, 200, 250] },
+      { "text": "Sodium: 5 mg", "confidence": 0.95, "bbox": [10, 255, 170, 275] },
+      { "text": "Saturated fat: 1.25 g", "confidence": 0.94, "bbox": [10, 280, 210, 300] },
+      { "text": "Dietary fiber: 10.0 g", "confidence": 0.94, "bbox": [10, 305, 210, 325] },
+      { "text": "Protein: 13.0 g", "confidence": 0.95, "bbox": [10, 330, 180, 350] }
+    ],
+    "ground_truth": {
+      "name": "Organic Rolled Oats",
+      "brand": "GreenMill",
+      "ingredients": ["whole grain rolled oats"],
+      "nutrition": {
+        "serving_size": "40 g",
+        "calories_kcal": 152.0,
+        "sugars_g": 0.4,
+        "added_sugars_g": 0.0,
+        "sodium_mg": 2.0,
+        "saturated_fat_g": 0.5,
+        "fiber_g": 4.0,
+        "protein_g": 5.2
+      },
+      "expected_risky_names": [],
+      "expected_claim_codes": [],
+      "expected_nova": 1
+    }
+  }
+]
