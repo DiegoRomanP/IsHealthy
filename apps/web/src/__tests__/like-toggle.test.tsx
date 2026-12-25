@@ -28,6 +28,7 @@ const basePost: Post = {
   content: 'Mi colación de hoy',
   image_id: null,
   product: null,
+  post_type: 'discovery',
   comments_count: 0,
   likes_count: 5,
   liked_by_me: false,

@@ -1,5 +1,5 @@
 /**
- * Compresión pre-upload (docs/architecture): canvas → WebP,
+ * Compresión pre-upload (.docs/architecture/overview.md): canvas → WebP,
  * lado mayor ≤ maxSide px, calidad 0.8.
  */
 export async function compressToWebP(

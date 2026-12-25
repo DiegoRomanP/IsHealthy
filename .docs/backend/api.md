@@ -1,6 +1,6 @@
-# Contrato de API — IsFitNess (v1)
+# Contrato de API — IsFitNess (v2)
 
-**OpenAPI-first:** este documento es la fuente de verdad del contrato `v1`. Los schemas Pydantic de `presentation/schemas/` y los schemas Zod de `packages/shared` deben coincidir exactamente con las shapes definidas aquí. Cambios de contrato = nueva versión del documento (y solo después, código).
+**OpenAPI-first:** este documento es la fuente de verdad del contrato `v2`. Los schemas Pydantic de `presentation/schemas/` y los schemas Zod de `packages/shared` deben coincidir exactamente con las shapes definidas aquí. Los campos v2 son aditivos y compatibles hacia atrás con clientes v1.
 
 Base URL: `https://<host>/api/v1`. Todas las respuestas son `application/json; charset=utf-8`, salvo `204` (sin cuerpo), `POST /analysis` cuya petición es `multipart/form-data`, y `GET /images/{image_id}` que devuelve los bytes de la imagen con su `Content-Type` real.
 
@@ -63,13 +63,21 @@ Cuerpo único para todo error (FastAPI exception handlers en `presentation/`):
     "score": 28,
     "classification": "no_saludable"
   },
+  "post_type": "misleading_claim",
+  "alternative_product": {
+    "id": "clv3kz0eq5bs7t2xvc1aw9z9a",
+    "name": "Barrita de avena y cacao",
+    "brand": "PuroGrano",
+    "score": 72,
+    "classification": "saludable"
+  },
   "comments_count": 2,
   "likes_count": 13,
   "liked_by_me": true,
   "created_at": "2026-12-17T02:05:00Z"
 }
 ```
-`content`: string|null, 0..2000 (`null` cuando no se envió). `image_id` y `product` son opcionales (`null` si no hay); al crear, `content` es opcional si hay imagen o producto, y al menos uno de los tres debe existir.
+`content`: string|null, 0..2000 (`null` cuando no se envió). `image_id`, `product` y `alternative_product` son opcionales (`null` si no hay); `post_type` ∈ `warning | misleading_claim | review | alternative | discovery` (default `discovery`). Al crear, `content` es opcional si hay imagen o producto, y al menos uno de los tres debe existir.
 
 **Comment:**
 ```json
@@ -120,8 +128,8 @@ Errores: `401 UNAUTHORIZED`.
 
 ## 5. Feed
 
-### GET /api/v1/feed?cursor=&limit=20
-Lista global cronológica (posts con y sin producto). `cursor` opcional (primera página = omitir).
+### GET /api/v1/feed?post_type=&cursor=&limit=20
+Lista global cronológica (posts con y sin producto). `post_type` opcional (`warning | misleading_claim | review | alternative | discovery`) filtra por tipo de publicación; `cursor` opcional (primera página = omitir).
 Response `200`:
 ```json
 {
@@ -140,11 +148,17 @@ Response `200`:
 ### POST /api/v1/posts
 Request:
 ```json
-{ "product_id": "clv3kd9eq5bs7t2xvc1aw4y3e", "content": "Mi colación de hoy 👀", "image_id": "clv3kb2cp4ar6s9xtb0uz3v2d" }
+{
+  "product_id": "clv3kd9eq5bs7t2xvc1aw4y3e",
+  "content": "Ojo con el claim integral de esta barrita",
+  "image_id": "clv3kb2cp4ar6s9xtb0uz3v2d",
+  "post_type": "misleading_claim",
+  "alternative_product_id": "clv3kz0eq5bs7t2xvc1aw9z9a"
+}
 ```
-`product_id` y `image_id` opcionales; `content` 0..2000, opcional si hay imagen o producto; al menos uno de los tres. En la respuesta, `content` es `string|null` (`null` cuando no se envió).
+`product_id`, `image_id` y `alternative_product_id` opcionales; `post_type` opcional (`warning | misleading_claim | review | alternative | discovery`, default `discovery`); `content` 0..2000, opcional si hay imagen o producto; al menos uno de los tres. En la respuesta, `content` es `string|null` (`null` cuando no se envió).
 Response `201`: `{ "post": {...shape completa de arriba...} }`.
-Errores: `400 VALIDATION_ERROR` · `401` · `404 NOT_FOUND` (product_id no existe) · `404 IMAGE_NOT_FOUND` (image_id no existe).
+Errores: `400 VALIDATION_ERROR` · `401` · `404 NOT_FOUND` (product_id o alternative_product_id no existe) · `404 IMAGE_NOT_FOUND` (image_id no existe).
 
 ### GET /api/v1/posts/{id}
 Response `200`: `{ "post": {...} }` con `comments_count`, `likes_count`, `liked_by_me` incluidos.
@@ -189,15 +203,16 @@ Errores (ambos): `401` · `404` (el post no existe).
 
 ---
 
-## 9. Analysis
+## 9. Analysis (v2)
 
 ### POST /api/v1/analysis
-`multipart/form-data` con campo requerido `image` (jpeg/png/webp, máx 8 MB). La foto ya llega comprimida a WebP por el cliente (ver `.docs/architecture/overview.md` §6).
-Semántica del código de estado (la respuesta SIEMPRE incluye el análisis):
-- **`202`** — huella de producto nueva: se ejecutó extracción + scoring ahora (`"cached": false`).
-- **`200`** — cache hit por huella de producto en Redis (`"cached": true`), sin re-puntuar.
+`multipart/form-data` con campo requerido `image` (jpeg/png/webp, máx 8 MB) y campos opcionales `barcode` (string) y `force_ocr` (boolean, default `false`). La foto ya llega comprimida a WebP por el cliente (ver `.docs/architecture/overview.md` §6).
 
-Response `202`/`200`:
+Semántica del código de estado:
+- **`200`** — resolución fast-path (cache SHA-256/pHash, código de barras/Open Food Facts o coincidencia visual `pgvector`). Devuelve `analysis`, `cached` y metadata v2 (`recognition_source`, `confidence`, `requires_confirmation`, `disclaimer`, `candidates[]`).
+- **`202`** — trabajo OCR encolado en `ocr-worker`: devuelve `job_id` y `status: "queued"` (junto con `candidates[]` si existen sugerencias visuales). El cliente consulta `GET /api/v1/analysis/jobs/{job_id}` o abre SSE en `/stream`.
+
+Response `200`:
 ```json
 {
   "analysis": {
@@ -228,17 +243,92 @@ Response `202`/`200`:
         "message": "Azúcares añadidos elevados: 6.0 g por porción (umbral saludable: 5 g)." },
       { "type": "nutrient", "code": "SODIUM",
         "message": "Sodio elevado: 210 mg por porción (umbral saludable: 120 mg)." }
-    ]
+    ],
+    "claim_alerts": [
+      {
+        "code": "MISLEADING_WHOLE_GRAIN",
+        "severity": "high",
+        "claim_detected": "100% integral",
+        "evidence": ["harina de trigo enriquecida", "jarabe de maiz alta fructosa"],
+        "explanation": "Declara ser integral pero el primer ingrediente es harina refinada o contiene azúcares añadidos ultraprocesados."
+      }
+    ],
+    "nova_group": 4,
+    "barcode": "7791234567890",
+    "category": "barritas_cereal",
+    "recognition_source": "visual",
+    "confidence": 0.91,
+    "requires_confirmation": true,
+    "disclaimer": "El reconocimiento visual es aproximado y puede confundir envases similares o fórmulas modificadas. Verifica los ingredientes o fuerza un nuevo OCR.",
+    "verification_status": "unverified"
   },
-  "cached": false
+  "cached": true,
+  "candidates": [
+    {
+      "product_id": "clv3kd9eq5bs7t2xvc1aw4y3e",
+      "name": "Barrita de cereal Crunchy",
+      "brand": "NutriBar",
+      "score": 28,
+      "classification": "no_saludable",
+      "similarity": 0.91,
+      "image_id": "clv3kb2cp4ar6s9xtb0uz3v2d"
+    }
+  ]
+}
+```
+Response `202` (OCR encolado):
+```json
+{
+  "job_id": "clv3kj8ab4cd5e6f7g8h9i0jk",
+  "status": "queued",
+  "cached": false,
+  "candidates": []
 }
 ```
 Notas de shape:
-- `ingredients[]`: lista tal como aparece en el envase, en orden; `matched=true` si existe en la BD de ingredientes (contribuye al score); `matched=false` no contribuye.
+- `recognition_source` ∈ `cache | barcode | visual | ocr_fast | ocr_vlm | manual | open_food_facts`.
+- `verification_status` ∈ `unverified | community_verified | disputed`.
+- `ingredients[]`: lista tal como aparece en el envase, en orden; `matched=true` si existe en la BD de 125 ingredientes (contribuye al score); `matched=false` no contribuye.
 - `nutrition` es **por porción** (si el envase solo declara por 100 g, la extracción normaliza usando el tamaño de porción).
-- `score` ∈ 0..100 (entero), `classification` ∈ `saludable | moderado | no_saludable`, `warnings[]` reglas de `.docs/backend/scoring.md` §6.
+- `score` ∈ 0..100 (entero), `nova_group` ∈ 1..4|null, `classification` ∈ `saludable | moderado | no_saludable`, `warnings[]` y `claim_alerts[]` según `.docs/backend/scoring.md`.
 - `product.id` es el id canónico deduplicado por huella — se usa en `POST /posts {product_id}` para publicarlo al feed (opcional).
 Errores: `400 VALIDATION_ERROR` (falta campo image) · `401` · `413 PAYLOAD_TOO_LARGE` · `415 UNSUPPORTED_MEDIA_TYPE` · `422 EXTRACTION_FAILED` · `429 RATE_LIMITED` (10 análisis/hora por usuario).
+
+### GET /api/v1/analysis/jobs/{job_id}
+Consulta el estado de un análisis asíncrono (`queued | processing | needs_confirmation | completed | failed`).
+Response `200`:
+```json
+{
+  "id": "clv3kj8ab4cd5e6f7g8h9i0jk",
+  "status": "needs_confirmation",
+  "image_id": "clv3kb2cp4ar6s9xtb0uz3v2d",
+  "barcode": null,
+  "result_product_id": null,
+  "candidates": [],
+  "ocr_provider": "rapidocr_ppocrv5",
+  "latency_ms": 1420,
+  "error_code": null,
+  "created_at": "2026-12-25T03:00:00Z",
+  "updated_at": "2026-12-25T03:00:01Z"
+}
+```
+Errores: `401` · `403 FORBIDDEN` (job de otro usuario) · `404 NOT_FOUND`.
+
+### GET /api/v1/analysis/jobs/{job_id}/stream
+Stream **Server-Sent Events** (`text/event-stream`) con actualizaciones en tiempo real del `job_id` hasta alcanzar un estado terminal (`completed`, `needs_confirmation` o `failed`). Emite eventos `data: <json AnalysisJob>` y cierra al finalizar.
+Errores: `401` · `403 FORBIDDEN` · `404 NOT_FOUND`.
+
+### POST /api/v1/analysis/jobs/{job_id}/confirm
+Resuelve un job en `needs_confirmation`.
+Request (una de dos variantes):
+```json
+{ "action": "confirm", "product_id": "clv3kd9eq5bs7t2xvc1aw4y3e" }
+```
+```json
+{ "action": "force_ocr" }
+```
+Response `200` (confirmado) o `202` (re-encolado con `force_ocr=true`): mismo contrato de estado que `GET /analysis/jobs/{job_id}` o `analysisResponse`.
+Errores: `400 VALIDATION_ERROR` · `401` · `403 FORBIDDEN` · `404 NOT_FOUND`.
 
 ---
 
@@ -274,6 +364,40 @@ Response `200`:
 }
 ```
 Errores: `401` · `400 VALIDATION_ERROR` (limit fuera de 1..50).
+
+### POST /api/v1/products/{id}/verify
+Registra o actualiza (upsert por `user_id` + `product_id`) el veredicto de verificación comunitaria del producto.
+Request:
+```json
+{
+  "verdict": "dispute_formula_changed",
+  "notes": "Ahora usa jarabe de glucosa en lugar de azúcar",
+  "suggested_correction": { "ingredients": ["harina integral", "jarabe de glucosa"] }
+}
+```
+`verdict` ∈ `confirm | dispute_ocr | dispute_formula_changed | wrong_product`; `notes` y `suggested_correction` opcionales.
+Response `200`:
+```json
+{
+  "status": "disputed",
+  "confirms_count": 3,
+  "disputes_count": 2,
+  "user_verdict": "dispute_formula_changed"
+}
+```
+Errores: `400 VALIDATION_ERROR` · `401` · `404 NOT_FOUND`.
+
+### GET /api/v1/products/{id}/alternatives
+Lista alternativas más saludables dentro de la misma `category` (mayor score, excluyendo el producto actual).
+Response `200`:
+```json
+{
+  "alternatives": [
+    { "id": "clv3kz0eq5bs7t2xvc1aw9z9a", "name": "Barrita de avena y cacao", "brand": "PuroGrano", "score": 72, "classification": "saludable" }
+  ]
+}
+```
+Errores: `401` · `404 NOT_FOUND`.
 
 ---
 
@@ -318,7 +442,7 @@ Errores: `404 IMAGE_NOT_FOUND` (id inexistente o con formato inválido).
 | POST | `/auth/register` | público | 201 | 400, 409 |
 | POST | `/auth/login` | público | 200 | 400, 401 |
 | GET | `/auth/me` | Bearer | 200 | 401 |
-| GET | `/feed?cursor&limit` | Bearer | 200 | 401 |
+| GET | `/feed?post_type&cursor&limit` | Bearer | 200 | 401 |
 | POST | `/posts` | Bearer | 201 | 400, 404 |
 | GET | `/posts/{id}` | Bearer | 200 | 404 |
 | DELETE | `/posts/{id}` | Bearer | 204 | 403, 404 |
@@ -326,8 +450,13 @@ Errores: `404 IMAGE_NOT_FOUND` (id inexistente o con formato inválido).
 | POST | `/posts/{id}/comments` | Bearer | 201 | 400, 404 |
 | POST | `/posts/{id}/like` | Bearer | 201 | 404 |
 | DELETE | `/posts/{id}/like` | Bearer | 204 | 404 |
-| POST | `/analysis` (multipart) | Bearer | 202/200 | 400, 413, 415, 422, 429 |
+| POST | `/analysis` (multipart) | Bearer | 200/202 | 400, 413, 415, 422, 429 |
+| GET | `/analysis/jobs/{job_id}` | Bearer | 200 | 403, 404 |
+| GET | `/analysis/jobs/{job_id}/stream` | Bearer | 200 (SSE) | 403, 404 |
+| POST | `/analysis/jobs/{job_id}/confirm` | Bearer | 200/202 | 400, 403, 404 |
 | GET | `/products/{id}` | Bearer | 200 | 404 |
 | GET | `/products?q=` | Bearer | 200 | 400 |
+| POST | `/products/{id}/verify` | Bearer | 200 | 400, 404 |
+| GET | `/products/{id}/alternatives` | Bearer | 200 | 404 |
 | POST | `/images` (multipart) | Bearer | 201 | 400, 401, 413, 415 |
 | GET | `/images/{image_id}` | público | 200 (bytes) | 404 |

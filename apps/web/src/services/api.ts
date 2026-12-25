@@ -1,4 +1,4 @@
-import { z, type ZodType } from 'zod';
+import { z, type ZodType, type ZodTypeDef } from 'zod';
 import { ApiError, type ApiBackend, type ListParams, type SearchParams } from './backend';
 import { clearToken, getToken } from './token';
 import { mockBackend, getMockImageUrl } from './mock';
@@ -72,7 +72,11 @@ function extractError(body: unknown, status: number): ApiError {
   return new ApiError(status, 'INTERNAL_ERROR', `Error inesperado (${status})`);
 }
 
-async function request<T>(path: string, schema: ZodType<T>, init: RequestOptions = {}): Promise<T> {
+async function request<T>(
+  path: string,
+  schema: ZodType<T, ZodTypeDef, unknown>,
+  init: RequestOptions = {},
+): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   const token = getToken();
   if (token !== null) headers.Authorization = `Bearer ${token}`;

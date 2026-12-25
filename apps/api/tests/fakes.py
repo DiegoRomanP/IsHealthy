@@ -7,14 +7,20 @@ from datetime import datetime, timedelta, timezone
 from isfitness.application.dtos import FeedPage
 from isfitness.application.errors import AlreadyExistsError
 from isfitness.domain.ids import new_id
+from isfitness.domain.entities.analysis_job import AnalysisJob, VisualCandidate
 from isfitness.domain.entities.comment import Comment
 from isfitness.domain.entities.ingredient import Ingredient
 from isfitness.domain.entities.like import Like
 from isfitness.domain.entities.post import Post
 from isfitness.domain.entities.product import Product
 from isfitness.domain.entities.user import User, UserRef
+from isfitness.domain.entities.verification import (
+    ProductVerification,
+    VerificationSummary,
+)
 from isfitness.domain.ports.cache import FeedCache
 from isfitness.domain.ports.storage import StoredImage
+from isfitness.domain.ports.visual_index import VisualEmbeddingRecord, VisualMatch
 
 
 class FakeClock:
@@ -90,12 +96,16 @@ class FakePostRepository:
     async def delete(self, post: Post) -> None:
         self._by_id.pop(post.id, None)
 
-    async def list_feed(self, cursor, limit: int) -> list[Post]:
+    async def list_feed(
+        self, cursor, limit: int, post_type: str | None = None
+    ) -> list[Post]:
         posts = sorted(
             self._by_id.values(),
             key=lambda p: (p.created_at, p.id),
-            reverse=True,  # (created_at DESC, id DESC)
+            reverse=True,
         )
+        if post_type is not None:
+            posts = [p for p in posts if p.post_type == post_type]
         if cursor is not None:
             created_at, entity_id = cursor
             posts = [p for p in posts if (p.created_at, p.id) < (created_at, entity_id)]
@@ -216,6 +226,172 @@ class FakeProductRepository:
             self._by_id[product_id] = replace(
                 product, analysis_count=product.analysis_count + 1
             )
+
+    async def get_by_barcode(self, barcode: str) -> Product | None:
+        for product in self._by_id.values():
+            if product.barcode == barcode:
+                return product
+        return None
+
+    async def list_alternatives(
+        self, category: str, min_score: int, exclude_product_id: str, limit: int
+    ) -> list[Product]:
+        candidates = [
+            p
+            for p in self._by_id.values()
+            if p.id != exclude_product_id
+            and p.category == category
+            and p.score is not None
+            and p.score >= min_score
+        ]
+        candidates.sort(key=lambda p: (p.score or 0, p.created_at, p.id), reverse=True)
+        return candidates[:limit]
+
+    async def update_verification_status(
+        self, product_id: str, status: str
+    ) -> None:
+        product = self._by_id.get(product_id)
+        if product is not None:
+            self._by_id[product_id] = replace(product, verification_status=status)
+
+
+class FakeProductVerificationRepository:
+    def __init__(self) -> None:
+        self._by_key: dict[tuple[str, str], ProductVerification] = {}
+
+    async def upsert(
+        self, verification: ProductVerification
+    ) -> ProductVerification:
+        self._by_key[(verification.user_id, verification.product_id)] = verification
+        return verification
+
+    async def get_summary(
+        self, product_id: str, user_id: str | None = None
+    ) -> VerificationSummary:
+        rows = [v for v in self._by_key.values() if v.product_id == product_id]
+        confirms = sum(1 for v in rows if v.verdict == "confirm")
+        disputes = len(rows) - confirms
+        user_verdict = (
+            self._by_key[(user_id, product_id)].verdict
+            if user_id is not None and (user_id, product_id) in self._by_key
+            else None
+        )
+        if disputes >= 2 and disputes > confirms:
+            status = "disputed"
+        elif confirms >= 2 and confirms > disputes:
+            status = "community_verified"
+        else:
+            status = "unverified"
+        return VerificationSummary(
+            status=status,
+            confirms_count=confirms,
+            disputes_count=disputes,
+            user_verdict=user_verdict,
+        )
+
+
+class FakeAnalysisJobRepository:
+    def __init__(self) -> None:
+        self._by_id: dict[str, AnalysisJob] = {}
+
+    async def add(self, job: AnalysisJob) -> AnalysisJob:
+        self._by_id[job.id] = job
+        return job
+
+    async def get(self, job_id: str) -> AnalysisJob | None:
+        return self._by_id.get(job_id)
+
+    async def update_status(
+        self,
+        job_id: str,
+        status: str,
+        updated_at: datetime,
+        *,
+        result_product_id: str | None = None,
+        candidate_products: tuple[VisualCandidate, ...] | None = None,
+        ocr_provider: str | None = None,
+        latency_ms: int | None = None,
+        error_code: str | None = None,
+    ) -> AnalysisJob | None:
+        job = self._by_id.get(job_id)
+        if job is None:
+            return None
+        updated = replace(
+            job,
+            status=status,
+            updated_at=updated_at,
+            result_product_id=(
+                result_product_id
+                if result_product_id is not None
+                else job.result_product_id
+            ),
+            candidate_products=(
+                candidate_products
+                if candidate_products is not None
+                else job.candidate_products
+            ),
+            ocr_provider=ocr_provider if ocr_provider is not None else job.ocr_provider,
+            latency_ms=latency_ms if latency_ms is not None else job.latency_ms,
+            error_code=error_code if error_code is not None else job.error_code,
+        )
+        self._by_id[job_id] = updated
+        return updated
+
+
+class FakeVisualIndexRepository:
+    def __init__(self) -> None:
+        self._records: list[VisualEmbeddingRecord] = []
+
+    async def add_embedding(self, record: VisualEmbeddingRecord) -> None:
+        self._records.append(record)
+
+    async def find_by_phash(
+        self, phash: int, max_hamming_distance: int = 4
+    ) -> list[VisualMatch]:
+        matches: list[VisualMatch] = []
+        for record in self._records:
+            distance = (record.phash ^ phash).bit_count()
+            if distance <= max_hamming_distance:
+                similarity = 1.0 - (distance / 64.0)
+                matches.append(
+                    VisualMatch(
+                        product_id=record.product_id,
+                        similarity=similarity,
+                        image_id=record.image_id,
+                    )
+                )
+        matches.sort(key=lambda m: m.similarity, reverse=True)
+        return matches
+
+    async def search_similar(
+        self,
+        embedding: tuple[float, ...],
+        model_version: str,
+        limit: int = 5,
+        min_similarity: float = 0.0,
+    ) -> list[VisualMatch]:
+        matches: list[VisualMatch] = []
+        norm_q = sum(x * x for x in embedding) ** 0.5
+        if norm_q == 0.0:
+            return []
+        for record in self._records:
+            if record.model_version != model_version:
+                continue
+            norm_r = sum(x * x for x in record.embedding) ** 0.5
+            if norm_r == 0.0 or len(record.embedding) != len(embedding):
+                continue
+            dot = sum(a * b for a, b in zip(embedding, record.embedding))
+            sim = dot / (norm_q * norm_r)
+            if sim >= min_similarity:
+                matches.append(
+                    VisualMatch(
+                        product_id=record.product_id,
+                        similarity=sim,
+                        image_id=record.image_id,
+                    )
+                )
+        matches.sort(key=lambda m: m.similarity, reverse=True)
+        return matches[:limit]
 
 
 class FakeIngredientRepository:

@@ -9,12 +9,17 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Protocol
 
+from isfitness.domain.entities.analysis_job import AnalysisJob, VisualCandidate
 from isfitness.domain.entities.comment import Comment
 from isfitness.domain.entities.ingredient import Ingredient
 from isfitness.domain.entities.like import Like
 from isfitness.domain.entities.post import Post
 from isfitness.domain.entities.product import Product
 from isfitness.domain.entities.user import User, UserRef
+from isfitness.domain.entities.verification import (
+    ProductVerification,
+    VerificationSummary,
+)
 
 CursorKey = tuple[datetime, str]
 
@@ -40,7 +45,9 @@ class PostRepository(Protocol):
 
     async def delete(self, post: Post) -> None: ...
 
-    async def list_feed(self, cursor: CursorKey | None, limit: int) -> list[Post]:
+    async def list_feed(
+        self, cursor: CursorKey | None, limit: int, post_type: str | None = None
+    ) -> list[Post]:
         """Devuelve hasta `limit` posts en (created_at DESC, id DESC),
         estrictamente anteriores a `cursor` (exclusivo) si se provee."""
         ...
@@ -84,8 +91,47 @@ class ProductRepository(Protocol):
 
     async def bump_analysis_count(self, product_id: str) -> None: ...
 
+    async def get_by_barcode(self, barcode: str) -> Product | None: ...
+
+    async def list_alternatives(
+        self, category: str, min_score: int, exclude_product_id: str, limit: int
+    ) -> list[Product]: ...
+
+    async def update_verification_status(
+        self, product_id: str, status: str
+    ) -> None: ...
+
 
 class IngredientRepository(Protocol):
     """Tabla de ingredientes versionada (.docs/backend/scoring.md §5) — lectura."""
 
     async def list_all(self) -> list[Ingredient]: ...
+
+
+class ProductVerificationRepository(Protocol):
+    async def upsert(
+        self, verification: ProductVerification
+    ) -> ProductVerification: ...
+
+    async def get_summary(
+        self, product_id: str, user_id: str | None = None
+    ) -> VerificationSummary: ...
+
+
+class AnalysisJobRepository(Protocol):
+    async def add(self, job: AnalysisJob) -> AnalysisJob: ...
+
+    async def get(self, job_id: str) -> AnalysisJob | None: ...
+
+    async def update_status(
+        self,
+        job_id: str,
+        status: str,
+        updated_at: datetime,
+        *,
+        result_product_id: str | None = None,
+        candidate_products: tuple[VisualCandidate, ...] | None = None,
+        ocr_provider: str | None = None,
+        latency_ms: int | None = None,
+        error_code: str | None = None,
+    ) -> AnalysisJob | None: ...

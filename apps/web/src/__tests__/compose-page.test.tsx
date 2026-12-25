@@ -27,6 +27,7 @@ const createdPost: Post = {
   content: 'Mi snack',
   image_id: 'img_1',
   product: null,
+  post_type: 'discovery',
   comments_count: 0,
   likes_count: 0,
   liked_by_me: false,

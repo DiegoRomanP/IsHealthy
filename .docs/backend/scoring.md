@@ -1,6 +1,6 @@
 # Motor de scoring — IsFitNess
 
-Diseño del motor de salud **determinista**. Principio rector: **la IA (Gemini Vision) SOLO extrae datos** del envase (nombre, marca, ingredientes, tabla nutricional); **la fórmula puntúa** localmente contra la base de datos de ingredientes. Ningún LLM participa en la decisión del score.
+Diseño del motor de salud **determinista**. Principio rector: **los modelos de visión/OCR (cascada gratuita de 5 etapas) SOLO extraen datos** del envase (nombre, marca, ingredientes, claims frontales, tabla nutricional); **las reglas locales puntúan**, estiman el grupo NOVA y auditan claims engañosos contra el catálogo de ingredientes. Ningún LLM participa en el score ni en las alertas.
 
 ---
 
@@ -171,6 +171,18 @@ CREATE TABLE ingredients (
 
 La tabla es un dataset versionado y auditable: cada fila cita su `source`. Ampliarla solo agrega filas (nunca cambia la fórmula), y no rompe el determinismo de productos ya puntuados porque el score se persiste en `Product`.
 
+### Catálogo expandido v2 (125 ingredientes)
+
+La migración `0008_expand_ingredients_catalog.py` amplía el catálogo desde las 20 filas iniciales (`ing_01`..`ing_20`) hasta **125 ingredientes** (`ing_01`..`ing_125`), agregando 105 ingredientes reales con `name` normalizado único, `aliases` (ES, EN y códigos E), `category`, `harm_score`, `description` en español y `source` (`EFSA`, `IARC`, `OMS`, `FDA`, `JECFA`):
+- **Colorantes:** `e110`, `e122`, `e124`, `e127`, `e133`, `e150c`, `e150d`, entre otros.
+- **Conservantes:** `e200`, `e212`, `e220`, `e223`, `e252`, `e282`.
+- **Antioxidantes:** `e310`, `e319` (TBHQ), `e338`, `e385`.
+- **Emulsionantes y espesantes:** `e433`, `e450`, `e452`, `e466`, `e471`, `e472e`, `almidon modificado`.
+- **Potenciadores de sabor y edulcorantes:** `e627`, `e631`, `e635`, `e950` (acesulfamo K), `e952`, `e954`, `e955` (sucralosa), `e961`.
+- **Azúcares encubiertos, grasas y harinas refinadas:** `dextrosa`, `jarabe de glucosa`, `azucar invertido`, `fructosa cristalina`, `polidextrosa`, `harina de trigo enriquecida`, `harina refinada`, `arroz blanco pulido`, `manteca vegetal`, `saborizante artificial`, `colorante artificial`, entre otros.
+
+Nota: el alias engañoso `fructosa` fue eliminado de `ing_03` (`jarabe de maiz alta fructosa`) en la migración `0005`.
+
 ---
 
 ## 6. Ingredientes a vigilar (`warnings[]`)
@@ -212,10 +224,38 @@ El ejemplo 1 es exactamente el JSON de `.docs/backend/api.md` §9 (misma barrita
 
 ---
 
-## 9. Ubicación en el código
+## 9. Auditor determinista de claims (`claim_alerts[]`) y grupo NOVA
+
+### Claims Auditor
+
+Reglas deterministas que contrastan `front_claims[]` extraídos del frente del envase contra `ingredients[]`, `nutrition` y `warnings[]`:
+
+| Código | Severidad | Disparo (resumen) |
+|---|---|---|
+| `MISLEADING_WHOLE_GRAIN` | `high` | Claim de integral/grano entero cuando el primer ingrediente es harina refinada/enriquecida o predominan azúcares añadidos ultraprocesados. |
+| `MISLEADING_SUGAR_FREE` | `high` | Claim "sin azúcar"/"0% azúcar" con azúcares añadidos > 0.5 g o azúcares encubiertos (dextrosa, maltodextrina, jarabe de glucosa, HFCS, azúcar invertido, fructosa cristalina). |
+| `MISLEADING_NATURAL_CLAIM` | `medium` | Claim "natural"/"artesanal" acompañado de aditivos sintéticos (colorantes artificiales, saborizantes artificiales, conservantes o edulcorantes con `harm_score >= 40`). |
+| `MISLEADING_HEALTH_HALO` | `medium` | Claim "fit"/"light"/"ligero"/"saludable"/"keto" en productos con `score < 50`, `nova_group = 4` o múltiples advertencias nutricionales. |
+| `MISLEADING_HIGH_PROTEIN` | `medium` | Claim "alto en proteína" cuando `protein_g` por porción es insuficiente o la relación azúcar/sodio/calorías desborda el perfil esperado. |
+
+Cada alerta devuelve `{ "code", "severity", "claim_detected", "evidence": [...], "explanation" }`.
+
+### Heurística de grupo NOVA (`nova_group` ∈ 1..4)
+
+| Grupo | Criterio heurístico determinista |
+|---|---|
+| `1` | Sin aditivos ni ingredientes riesgosos (`category ∈ {aditivo, riesgoso}`), sin azúcares añadidos, grasas refinadas ni saborizantes. |
+| `2` | Ingredientes culinarios procesados simples (aceites, sal, azúcar, miel) sin aditivos industriales ni marcadores de ultraprocesamiento. |
+| `3` | Alimentos procesados con pocos ingredientes y conservantes básicos (`harm_score < 40`), sin marcadores cosméticos ni potenciadores. |
+| `4` | Presencia de al menos un marcador ultraprocesado (colorantes/saborizantes artificiales, emulsionantes industriales, edulcorantes no calóricos, jarabes/maltodextrina, grasas hidrogenadas, potenciadores de sabor o `harm_score >= 50`). |
+
+---
+
+## 10. Ubicación en el código
 
 - `domain/scoring/engine.py` — la función pura (esta especificación §§1–6).
 - `domain/entities/health_score.py` — `HealthScore {score, classification, warnings}`.
+- `domain/entities/claim_alert.py` — `ClaimAlert {code, severity, claim_detected, evidence, explanation}`.
 - `application/use_cases/score_product.py` — carga `IngredientRepository` y llama al engine.
-- `application/use_cases/analyze_product_photo.py` — orquesta extracción (Gemini) → normalización → `ScoreProduct` → dedupe/persist `Product` → cache Redis por huella.
+- `application/use_cases/analyze_product_photo.py` — orquesta cascada de reconocimiento → normalización → `ScoreProduct` → dedupe/persist `Product` → cache Redis por huella.
 - `apps/api/tests/test_scoring_engine.py` — pytest sin red (§7).

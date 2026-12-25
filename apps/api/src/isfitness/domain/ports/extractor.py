@@ -17,6 +17,11 @@ class ExtractedProductData:
     brand: str | None
     ingredients: tuple[str, ...]
     nutrition: NutritionPerServing
+    front_claims: tuple[str, ...] = ()
+    barcode: str | None = None
+    category: str | None = None
+    ocr_confidence: float | None = None
+    recognition_source: str = "ocr_fast"
 
 
 class ProductExtractor(Protocol):
