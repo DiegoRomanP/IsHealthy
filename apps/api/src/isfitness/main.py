@@ -20,6 +20,7 @@ from isfitness.presentation.routers import (
     analysis,
     auth,
     comments,
+    explanations,
     feed,
     images,
     likes,
@@ -74,6 +75,7 @@ app.include_router(comments.router, prefix="/api/v1")
 app.include_router(likes.router, prefix="/api/v1")
 app.include_router(analysis.router, prefix="/api/v1")
 app.include_router(products.router, prefix="/api/v1")
+app.include_router(explanations.router, prefix="/api/v1")
 app.include_router(images.router, prefix="/api/v1")
 
 

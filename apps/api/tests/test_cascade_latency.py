@@ -179,10 +179,26 @@ async def test_stage1_local_barcode_latency_budget() -> None:
     assert p95 < _STAGE1_BUDGET_MS
 
 
+class _SemanticEmbedder:
+    def __init__(self, inner: SigLip2OnnxEmbedder) -> None:
+        self._inner = inner
+
+    @property
+    def is_semantic(self) -> bool:
+        return True
+
+    @property
+    def model_version(self) -> str:
+        return "siglip2-bench-v1"
+
+    def embed(self, image: bytes) -> tuple[float, ...]:
+        return self._inner.embed(image)
+
+
 async def test_stage2_siglip2_visual_match_latency_budget() -> None:
     image = _make_png()
     clock = FakeClock()
-    embedder = SigLip2OnnxEmbedder(model_path="")
+    embedder = _SemanticEmbedder(SigLip2OnnxEmbedder(model_path=""))
     phasher = _PhashAdapter()
     product = _sample_product(clock, barcode="7501000000009")
     products = FakeProductRepository([product])

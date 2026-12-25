@@ -259,3 +259,9 @@ Cada alerta devuelve `{ "code", "severity", "claim_detected", "evidence": [...],
 - `application/use_cases/score_product.py` — carga `IngredientRepository` y llama al engine.
 - `application/use_cases/analyze_product_photo.py` — orquesta cascada de reconocimiento → normalización → `ScoreProduct` → dedupe/persist `Product` → cache Redis por huella.
 - `apps/api/tests/test_scoring_engine.py` — pytest sin red (§7).
+
+## 10. Normalización LATAM (`SIN`/`INS`), Aliases (`0009`) y Base de Explicaciones (`$0.00`)
+
+- **Códigos Codex `SIN`/`INS`:** `matching.py` y `domain/knowledge/explainer.py` normalizan prefijos `SIN`/`INS` (incl. sufijos romanos como `SIN 322(i)`, `SIN 339(ii)`, `SIN 407`) a su equivalente `E-number` (`e322`, `e339`, `e407`).
+- **Migración `0009`:** agrega aliases LATAM detectados en pruebas reales de supermercado (`jarabe de alta fructosa`, `tartracina`, `tartrazine`, `caramelo clase iv`, `harina de trigo fortificada`, `lecitina de soya`, `fosfato disodico`, `sin 407/322/339`).
+- **Base de conocimiento (`ingredients_kb.json`):** `270` entradas curadas en español (alimentos, ingredientes culinarios/refinados, aditivos `E100–E969` y alérgenos con precauciones) + recolector gratuito de taxonomías ODbL de Open Food Facts (`infrastructure/knowledge/off_taxonomy_importer.py`).

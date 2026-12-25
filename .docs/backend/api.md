@@ -460,3 +460,9 @@ Errores: `404 IMAGE_NOT_FOUND` (id inexistente o con formato inválido).
 | GET | `/products/{id}/alternatives` | Bearer | 200 | 404 |
 | POST | `/images` (multipart) | Bearer | 201 | 400, 401, 413, 415 |
 | GET | `/images/{image_id}` | público | 200 (bytes) | 404 |
+| GET | `/products/{id}/explanation` | Bearer | 200 | 401, 404 |
+| POST | `/ingredients/explain` | Bearer | 200 | 400, 401 |
+
+### Explicación de ingredientes sin IA de pago (`$0.00`)
+- `GET /api/v1/products/{product_id}/explanation`: genera el veredicto (`nutritivo | moderado | poco_nutritivo`), resumen en español, factores positivos/negativos, `allergen_alerts[]` con precauciones y `ingredient_explanations[]` a partir de la base local curada (`270` entradas en `domain/knowledge/ingredients_kb.json`) y fallback por clase química (`E1xx–E95x` / `SIN` / `INS`).
+- `POST /api/v1/ingredients/explain`: explica ad-hoc `{ product_name, ingredients[], nutrition? }` sin persistencia ni llamadas LLM.
