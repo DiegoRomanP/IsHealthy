@@ -1,12 +1,22 @@
 import { z, type ZodType, type ZodTypeDef } from 'zod';
-import { ApiError, type ApiBackend, type ListParams, type SearchParams } from './backend';
-import { clearToken, getToken } from './token';
-import { mockBackend, getMockImageUrl } from './mock';
 import {
+  ApiError,
+  type AnalyzeOptions,
+  type ApiBackend,
+  type FeedParams,
+  type ListParams,
+  type SearchParams,
+} from './backend';
+import { clearToken, getToken } from './token';
+import { getMockImageUrl, mockBackend } from './mock';
+import {
+  alternativesResponseSchema,
+  analysisJobSchema,
   analysisResponseSchema,
   authResponseSchema,
   commentResponseSchema,
   commentsResponseSchema,
+  confirmVisualMatchRequestSchema,
   createCommentRequestSchema,
   createPostRequestSchema,
   feedResponseSchema,
@@ -18,26 +28,19 @@ import {
   productResponseSchema,
   productsResponseSchema,
   registerRequestSchema,
+  verificationSummarySchema,
+  verifyProductRequestSchema,
 } from './schemas';
 
-/**
- * Cliente HTTP tipado contra /api/v1 (.docs/backend/api.md) + selector mock/real.
- *
- * - baseURL desde VITE_API_URL (default http://localhost:8000/api/v1).
- * - Token Bearer desde localStorage (services/token).
- * - Todo error se normaliza a ApiError con {detail, code}.
- * - Con VITE_USE_MOCK !== 'false' (default) delega al mock in-memory
- *   con la MISMA interfaz y los mismos shapes.
- */
-
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1';
-
-/** Mock por defecto: la app corre sin backend. Desactivar con VITE_USE_MOCK=false. */
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 
 export const IS_MOCK = USE_MOCK;
 
-// ---------- núcleo fetch ----------
+const confirmVisualMatchResponseSchema = z.object({
+  job: analysisJobSchema,
+  analysis: analysisResponseSchema.nullable().optional(),
+});
 
 interface RequestOptions {
   method?: string;
@@ -45,11 +48,6 @@ interface RequestOptions {
   formData?: FormData;
 }
 
-/**
- * Interceptor global de 401: limpia la sesión y redirige a /login una sola vez.
- * Excluye login/register (un 401 ahí son credenciales incorrectas) y evita
- * redirigir si ya estamos en /login (sin bucles).
- */
 function handleUnauthorized(path: string): void {
   if (path === '/auth/login' || path === '/auth/register') return;
   if (getToken() === null) return;
@@ -93,7 +91,6 @@ async function request<T>(
     throw new ApiError(0, 'NETWORK_ERROR', 'No se pudo conectar con el servidor');
   }
 
-  // 204 No Content (DELETE post/like): sin cuerpo que parsear.
   if (response.status === 204) {
     return undefined as T;
   }
@@ -126,8 +123,6 @@ function withQuery(path: string, params: ListParams): string {
   return suffix ? `${path}?${suffix}` : path;
 }
 
-// ---------- implementación HTTP ----------
-
 const httpBackend: ApiBackend = {
   async register(input) {
     return request('/auth/register', authResponseSchema, {
@@ -147,8 +142,13 @@ const httpBackend: ApiBackend = {
     return request('/auth/me', meResponseSchema);
   },
 
-  async getFeed(params: ListParams) {
-    return request(withQuery('/feed', params), feedResponseSchema);
+  async getFeed(params: FeedParams) {
+    const query = new URLSearchParams();
+    if (params.cursor !== undefined) query.set('cursor', params.cursor);
+    if (params.limit !== undefined) query.set('limit', String(params.limit));
+    if (params.post_type !== undefined) query.set('post_type', params.post_type);
+    const suffix = query.toString();
+    return request(suffix ? `/feed?${suffix}` : '/feed', feedResponseSchema);
   },
 
   async createPost(input) {
@@ -167,7 +167,10 @@ const httpBackend: ApiBackend = {
   },
 
   async getComments(postId: string, params: ListParams) {
-    return request(withQuery(`/posts/${encodeURIComponent(postId)}/comments`, params), commentsResponseSchema);
+    return request(
+      withQuery(`/posts/${encodeURIComponent(postId)}/comments`, params),
+      commentsResponseSchema,
+    );
   },
 
   async createComment(postId: string, input) {
@@ -178,17 +181,38 @@ const httpBackend: ApiBackend = {
   },
 
   async likePost(postId: string) {
-    return request(`/posts/${encodeURIComponent(postId)}/like`, likeResponseSchema, { method: 'POST' });
+    return request(`/posts/${encodeURIComponent(postId)}/like`, likeResponseSchema, {
+      method: 'POST',
+    });
   },
 
   async unlikePost(postId: string) {
-    await request<void>(`/posts/${encodeURIComponent(postId)}/like`, z.void(), { method: 'DELETE' });
+    await request<void>(`/posts/${encodeURIComponent(postId)}/like`, z.void(), {
+      method: 'DELETE',
+    });
   },
 
-  async analyzeImage(image: Blob) {
+  async analyzeImage(image: Blob, options?: AnalyzeOptions) {
     const formData = new FormData();
     formData.append('image', image, 'photo.webp');
+    if (options?.barcode !== undefined && options.barcode.trim() !== '') {
+      formData.append('barcode', options.barcode.trim());
+    }
+    if (options?.forceOcr === true) {
+      formData.append('force_ocr', 'true');
+    }
     return request('/analysis', analysisResponseSchema, { method: 'POST', formData });
+  },
+
+  async confirmVisualMatch(jobId: string, input) {
+    return request(
+      `/analysis/jobs/${encodeURIComponent(jobId)}/confirm`,
+      confirmVisualMatchResponseSchema,
+      {
+        method: 'POST',
+        body: confirmVisualMatchRequestSchema.parse(input),
+      },
+    );
   },
 
   async uploadImage(image: Blob) {
@@ -209,12 +233,25 @@ const httpBackend: ApiBackend = {
     const suffix = query.toString();
     return request(suffix ? `/products?${suffix}` : '/products', productsResponseSchema);
   },
+
+  async verifyProduct(productId: string, input) {
+    return request(`/products/${encodeURIComponent(productId)}/verify`, verificationSummarySchema, {
+      method: 'POST',
+      body: verifyProductRequestSchema.parse(input),
+    });
+  },
+
+  async getProductAlternatives(productId: string, limit?: number) {
+    const suffix = limit !== undefined ? `?limit=${encodeURIComponent(String(limit))}` : '';
+    return request(
+      `/products/${encodeURIComponent(productId)}/alternatives${suffix}`,
+      alternativesResponseSchema,
+    );
+  },
 };
 
-/** Backend activo: mock in-memory o HTTP real. */
 export const api: ApiBackend = USE_MOCK ? mockBackend : httpBackend;
 
-/** URL para <img>: mock → objectURL; real → endpoint de imágenes. */
 export function getImageUrl(imageId: string): string | null {
   return USE_MOCK ? getMockImageUrl(imageId) : `${BASE_URL}/images/${encodeURIComponent(imageId)}`;
 }

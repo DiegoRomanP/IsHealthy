@@ -8,10 +8,6 @@ import { AuthProvider } from './hooks/useAuth';
 import { ApiError } from './services/backend';
 import './styles/global.css';
 
-/**
- * TanStack Query: sin reintento para errores de cliente (4xx),
- * hasta 2 reintentos para errores de servidor/red; sin refetch al enfocar.
- */
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -42,3 +38,9 @@ createRoot(container).render(
     </ErrorBoundary>
   </StrictMode>,
 );
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js');
+  });
+}
