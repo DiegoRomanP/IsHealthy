@@ -1,10 +1,22 @@
 import { useMutation } from '@tanstack/react-query';
 import { api } from '../../services/api';
-import type { ImageInput } from '../../services/backend';
+import type { AnalyzeImageOptions, ImageInput } from '../../services/backend';
+import type { ConfirmVisualMatchRequest } from '../../services/schemas';
 
-/** POST /analysis con la imagen del envase (multipart). */
+export interface AnalyzeVariables extends AnalyzeImageOptions {
+  image: ImageInput;
+}
+
 export function useAnalyze() {
   return useMutation({
-    mutationFn: (image: ImageInput) => api.analyzeImage(image),
+    mutationFn: ({ image, barcode, forceOcr }: AnalyzeVariables) =>
+      api.analyzeImage(image, { barcode, forceOcr }),
+  });
+}
+
+export function useConfirmVisualMatch() {
+  return useMutation({
+    mutationFn: ({ jobId, input }: { jobId: string; input: ConfirmVisualMatchRequest }) =>
+      api.confirmVisualMatch(jobId, input),
   });
 }
