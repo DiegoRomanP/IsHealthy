@@ -64,6 +64,7 @@ from isfitness.infrastructure.cache.ingredient_cache import (
     IngredientTableCache,
 )
 from isfitness.infrastructure.config import Settings, get_settings
+from isfitness.infrastructure.metrics import get_metrics_registry
 from isfitness.infrastructure.persistence.engine import get_session_factory
 from isfitness.infrastructure.persistence.job_repository import (
     SqlAlchemyAnalysisJobRepository,
@@ -376,6 +377,7 @@ def get_analyze_product_photo(
     jobs: AnalysisJobRepository = Depends(get_analysis_job_repo),
     settings: Settings = Depends(get_settings_dep),
 ) -> AnalyzeProductPhoto:
+    registry = get_metrics_registry()
     return AnalyzeProductPhoto(
         extractor,
         ingredients,
@@ -387,6 +389,8 @@ def get_analyze_product_photo(
         jobs=jobs,
         visual_high_threshold=settings.visual_high_threshold,
         visual_candidate_threshold=settings.visual_candidate_threshold,
+        on_stage_complete=registry.record_analysis_stage,
+        on_claim_alert=registry.record_claim_alert,
     )
 
 

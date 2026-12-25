@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 from isfitness.application.dtos import AnalysisDTO, VisualCandidateDTO
 from isfitness.application.errors import AlreadyExistsError
 from isfitness.application.mappers import build_analysis_dto
 from isfitness.domain.entities.analysis_job import AnalysisJob, VisualCandidate
+from isfitness.domain.entities.claim_alert import ClaimAlert
 from isfitness.domain.entities.product import Product
 from isfitness.domain.ids import new_id
 from isfitness.domain.ports.cache import AnalysisCache
@@ -87,6 +89,8 @@ class AnalyzeProductPhoto:
         jobs: AnalysisJobRepository | None = None,
         visual_high_threshold: float = VISUAL_HIGH_THRESHOLD,
         visual_candidate_threshold: float = VISUAL_CANDIDATE_THRESHOLD,
+        on_stage_complete: Callable[[str], None] | None = None,
+        on_claim_alert: Callable[[str, str], None] | None = None,
     ) -> None:
         self._extractor = extractor
         self._ingredients = ingredients
@@ -102,6 +106,8 @@ class AnalyzeProductPhoto:
         self._jobs = jobs
         self._visual_high_threshold = visual_high_threshold
         self._visual_candidate_threshold = visual_candidate_threshold
+        self._on_stage_complete = on_stage_complete
+        self._on_claim_alert = on_claim_alert
 
     async def execute(
         self,
@@ -119,6 +125,7 @@ class AnalyzeProductPhoto:
             if cached_fingerprint is not None:
                 cached_dto = await self._get_cached_analysis(cached_fingerprint)
                 if cached_dto is not None:
+                    self._record_stage("cache")
                     return self._ensure_disclaimer(cached_dto)
 
         image_phash = self._compute_phash(image)
@@ -130,6 +137,7 @@ class AnalyzeProductPhoto:
                 product = await self._products.get(match.product_id)
                 if product is not None:
                     await self._products.bump_analysis_count(product.id)
+                    self._record_stage("phash")
                     return build_analysis_dto(product, cached=True).model_copy(
                         update={
                             "recognition_source": "visual",
@@ -154,6 +162,7 @@ class AnalyzeProductPhoto:
                         "disclaimer": BARCODE_DISCLAIMER,
                     }
                 )
+                self._record_stage("barcode")
                 return await self._store_and_return(
                     image_hash=image_hash,
                     fingerprint=existing_by_barcode.fingerprint or "",
@@ -181,6 +190,7 @@ class AnalyzeProductPhoto:
                 actor_id=actor_id,
             )
             if visual_dto is not None:
+                self._record_stage("visual")
                 return visual_dto
 
         if extracted is None:
@@ -200,6 +210,7 @@ class AnalyzeProductPhoto:
                 await self._cache.set_fingerprint(
                     image_hash, fingerprint, ANALYSIS_CACHE_TTL_SECONDS
                 )
+                self._record_stage("cache")
                 return self._ensure_disclaimer(cached_dto, default=disclaimer)
 
         existing = await self._products.get_by_fingerprint(fingerprint)
@@ -215,6 +226,7 @@ class AnalyzeProductPhoto:
                 dto = build_analysis_dto(existing, cached=True).model_copy(
                     update={"disclaimer": disclaimer}
                 )
+                self._record_stage(extracted.recognition_source)
                 return await self._store_and_return(
                     image_hash=image_hash,
                     fingerprint=fingerprint,
@@ -240,6 +252,7 @@ class AnalyzeProductPhoto:
                     ),
                 }
             )
+            self._record_stage(extracted.recognition_source)
             return await self._store_and_return(
                 image_hash=image_hash,
                 fingerprint=fingerprint,
@@ -256,6 +269,7 @@ class AnalyzeProductPhoto:
             if existing is None:
                 raise
             await self._products.bump_analysis_count(existing.id)
+            self._record_stage(extracted.recognition_source)
             return await self._store_and_return(
                 image_hash=image_hash,
                 fingerprint=fingerprint,
@@ -281,6 +295,7 @@ class AnalyzeProductPhoto:
                 ),
             }
         )
+        self._record_stage(extracted.recognition_source)
         return await self._store_and_return(
             image_hash=image_hash,
             fingerprint=fingerprint,
@@ -439,6 +454,16 @@ class AnalyzeProductPhoto:
         except Exception:
             return
 
+    def _record_stage(self, source: str) -> None:
+        if self._on_stage_complete is not None:
+            self._on_stage_complete(source)
+
+    def _record_claim_alerts(self, alerts: Sequence[ClaimAlert]) -> None:
+        if self._on_claim_alert is None:
+            return
+        for alert in alerts:
+            self._on_claim_alert(alert.code, alert.severity)
+
     def _ensure_disclaimer(
         self, dto: AnalysisDTO, default: str = OCR_DISCLAIMER
     ) -> AnalysisDTO:
@@ -490,6 +515,7 @@ class AnalyzeProductPhoto:
             extracted.nutrition,
             score=health.score,
         )
+        self._record_claim_alerts(claim_alerts)
         nova_group = classify_nova(extracted.ingredients, matches)
         return Product(
             id=new_id(),

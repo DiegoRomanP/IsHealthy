@@ -6,12 +6,13 @@ Etapa 6: GZip de respuestas y rate limiting con Redis (fail-open).
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from isfitness.infrastructure.cache.redis_client import get_redis_client
 from isfitness.infrastructure.config import get_settings
+from isfitness.infrastructure.metrics import MetricsMiddleware, metrics_registry
 from isfitness.infrastructure.rate_limit import RateLimitMiddleware
 from isfitness.presentation.dependencies import get_extractor
 from isfitness.presentation.errors import register_exception_handlers
@@ -55,6 +56,7 @@ app.add_middleware(
 # Compresión gzip nivel 6 (balance CPU/tamaño) para respuestas >= 1 KB
 # (feeds y listados de productos son los payloads JSON más grandes).
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
+app.add_middleware(MetricsMiddleware, registry=metrics_registry)
 
 # Capa más externa: CORS debe envolver también errores de rate limit.
 app.add_middleware(
@@ -78,3 +80,11 @@ app.include_router(images.router, prefix="/api/v1")
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/metrics")
+def metrics() -> Response:
+    return Response(
+        content=metrics_registry.render_prometheus(),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
