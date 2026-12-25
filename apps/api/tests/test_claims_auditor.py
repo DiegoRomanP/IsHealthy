@@ -352,3 +352,86 @@ def test_audit_claims_orders_high_before_medium_then_code_asc_and_deduplicates()
         ("medium", "MISLEADING_HEALTH_HALO"),
         ("medium", "MISLEADING_HIGH_PROTEIN"),
     ]
+
+
+def test_extract_front_claims_detects_spanish_plurals() -> None:
+    claims = extract_front_claims(
+        "Galletas 100% Naturales y Tostadas Integrales",
+        "Panes Artesanales y Cereales Orgánicos",
+    )
+    assert claims == ("artesanal", "integral", "natural", "organico")
+
+
+def test_misleading_natural_claim_for_plural_naturales_with_bht_and_e102() -> None:
+    matches = [
+        IngredientMatch(
+            text="BHT",
+            matched=True,
+            name="bht",
+            harm_score=75,
+            category="aditivo",
+        ),
+        IngredientMatch(
+            text="tartrazina E102",
+            matched=True,
+            name="tartrazina",
+            harm_score=70,
+            category="aditivo",
+        ),
+    ]
+    alerts = audit_claims(
+        name="Galletas 100% Naturales",
+        front_claims=(),
+        raw_ingredients=("harina de trigo", "azucar", "BHT", "tartrazina E102"),
+        matches=matches,
+        nutrition=NutritionPerServing(),
+        score=30,
+    )
+    assert len(alerts) == 1
+    assert alerts[0].code == "MISLEADING_NATURAL_CLAIM"
+    assert alerts[0].severity == "high"
+    assert alerts[0].claim_detected == "natural"
+    assert any("bht" in item.lower() for item in alerts[0].evidence)
+    assert any("e102" in item.lower() for item in alerts[0].evidence)
+
+
+def test_misleading_whole_grain_for_plural_integrales_with_refined_flour() -> None:
+    alerts = audit_claims(
+        name="Tostadas Integrales",
+        front_claims=(),
+        raw_ingredients=("harina de trigo refinada", "agua", "sal"),
+        matches=[],
+        nutrition=NutritionPerServing(fiber_g=Decimal("1.5")),
+        score=45,
+    )
+    assert len(alerts) == 1
+    assert alerts[0].code == "MISLEADING_WHOLE_GRAIN"
+    assert alerts[0].severity == "high"
+    assert alerts[0].claim_detected == "integral"
+    assert any("harina de trigo refinada" in item.lower() for item in alerts[0].evidence)
+
+
+def test_misleading_natural_claim_for_plural_artesanales_with_synthetic_additive() -> None:
+    matches = [
+        IngredientMatch(
+            text="propionato de calcio",
+            matched=True,
+            name="propionato de calcio",
+            harm_score=40,
+            category="aditivo",
+        ),
+    ]
+    alerts = audit_claims(
+        name="Panes Artesanales",
+        front_claims=(),
+        raw_ingredients=("harina de trigo", "agua", "propionato de calcio", "E-282"),
+        matches=matches,
+        nutrition=NutritionPerServing(),
+        score=50,
+    )
+    assert len(alerts) == 1
+    assert alerts[0].code == "MISLEADING_NATURAL_CLAIM"
+    assert alerts[0].severity == "high"
+    assert alerts[0].claim_detected == "artesanal"
+    assert any("propionato de calcio" in item.lower() for item in alerts[0].evidence)
+    assert "E-282" in alerts[0].evidence
