@@ -121,7 +121,7 @@ async def test_worker_acks_and_publishes_failed_event_when_handler_raises() -> N
     )
 
     async def failing_handler(_: dict[str, Any]) -> dict[str, Any]:
-        raise RuntimeError("ocr failed")
+        raise RuntimeError("sensitive internal trace /etc/passwd")
 
     worker = AnalysisWorker(redis_client=redis, handler=failing_handler)
     processed = await worker.process_once()
@@ -132,8 +132,9 @@ async def test_worker_acks_and_publishes_failed_event_when_handler_raises() -> N
     channel, body = redis.published[0]
     assert channel == "analysis:job:job-err"
     event = json.loads(body)
-    assert event["status"] == "failed"
-    assert event["error"] == "ocr failed"
+    assert event == {"status": "failed", "error_code": "ocr_failed"}
+    assert "sensitive" not in body
+    assert "error" not in event
 
 
 async def test_worker_run_stops_when_stop_called() -> None:

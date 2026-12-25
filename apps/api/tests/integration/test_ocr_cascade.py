@@ -27,6 +27,8 @@ from isfitness.presentation.errors import register_exception_handlers
 from isfitness.presentation.routers import analysis as analysis_router
 from fastapi import FastAPI
 import httpx
+import pytest
+from isfitness.application.errors import BusinessValidationError
 from ocr_worker.phash import compute_phash
 from ocr_worker.pipeline import FreeOcrPipeline
 from ocr_worker.siglip2_embedder import SigLip2OnnxEmbedder
@@ -120,8 +122,28 @@ class _StubOcrEngine:
         return list(self._lines)
 
 
+class _SemanticEmbedder:
+    model_version = "siglip2-test-v1"
+    is_semantic = True
+
+    def __init__(self) -> None:
+        self._inner = SigLip2OnnxEmbedder()
+
+    def embed(self, image: bytes) -> tuple[float, ...]:
+        return self._inner.embed(image)
+
+
+class _FallbackVersionEmbedder:
+    model_version = "fallback-hist-768-v1"
+    is_semantic = True
+
+    def embed(self, image: bytes) -> tuple[float, ...]:
+        return (1.0, 0.0, 0.0)
+
+
 class _MappingEmbedder:
     model_version = "stub-siglip2-v1"
+    is_semantic = True
 
     def __init__(self, vectors: dict[bytes, tuple[float, ...]]) -> None:
         self._vectors = vectors
@@ -178,7 +200,7 @@ async def test_stage0_exact_sha256_cache_hit() -> None:
 async def test_stage0_phash_near_duplicate_hit() -> None:
     products = FakeProductRepository()
     visual_index = FakeVisualIndexRepository()
-    embedder = SigLip2OnnxEmbedder()
+    embedder = _SemanticEmbedder()
     phasher = _RealPhasher()
     extractor = _CountingExtractor(_sample_rice_data())
     use_case = AnalyzeProductPhoto(
@@ -249,7 +271,7 @@ async def test_stage1_open_food_facts_hit_persists_and_indexes() -> None:
         clock=FakeClock(),
         off_client=off_client,
         phasher=_RealPhasher(),
-        visual_embedder=SigLip2OnnxEmbedder(),
+        visual_embedder=_SemanticEmbedder(),
         visual_index=visual_index,
     )
     dto = await use_case.execute(
@@ -387,7 +409,7 @@ async def test_stage3_free_ocr_deceptive_rice_auto_indexes_and_reidentifies(
         OcrLine("Fibra dietetica: 1.0 g", 0.93, (10, 305, 200, 325)),
         OcrLine("Proteinas: 3.5 g", 0.94, (10, 330, 180, 350)),
     ]
-    embedder = SigLip2OnnxEmbedder()
+    embedder = _SemanticEmbedder()
     pipeline = FreeOcrPipeline(
         barcode_reader=_StaticBarcodeReader(None),
         region_detector=_StubRegionDetector(),
@@ -547,4 +569,137 @@ async def test_analysis_router_accepts_barcode_force_ocr_and_confirm_endpoint() 
         )
         assert forced.status_code == 202
         assert forced.json()["cached"] is False
+
+        bad_barcode = await client.post(
+            "/api/v1/analysis",
+            files={"image": ("label.png", png_orig, "image/png")},
+            data={"barcode": "invalid-code"},
+        )
+        assert bad_barcode.status_code == 400
+
+
+async def test_stage2_skips_non_semantic_and_fallback_embedders() -> None:
+    for embedder in (SigLip2OnnxEmbedder(), _FallbackVersionEmbedder()):
+        products = FakeProductRepository()
+        visual_index = FakeVisualIndexRepository()
+        extractor = _CountingExtractor(_sample_rice_data())
+        use_case = AnalyzeProductPhoto(
+            extractor=extractor,
+            ingredients=FakeIngredientRepository(_load_catalog()),
+            products=products,
+            storage=FakeImageStorage(),
+            analysis_cache=FakeAnalysisCache(),
+            clock=FakeClock(),
+            phasher=_RealPhasher(),
+            visual_embedder=embedder,
+            visual_index=visual_index,
+        )
+        first = await use_case.execute(image=b"photo-a", content_type="image/jpeg")
+        second = await use_case.execute(image=b"photo-b", content_type="image/jpeg")
+        assert first.cached is False
+        assert second.product.id == first.product.id
+        assert len(visual_index._records) == 0
+
+
+async def test_stage0_phash_uses_strict_hamming_distance_4() -> None:
+    class _RecordingVisualIndex(FakeVisualIndexRepository):
+        def __init__(self) -> None:
+            super().__init__()
+            self.distances: list[int] = []
+
+        async def find_by_phash(self, phash: int, *, max_hamming_distance: int = 6):
+            self.distances.append(max_hamming_distance)
+            return await super().find_by_phash(
+                phash, max_hamming_distance=max_hamming_distance
+            )
+
+    visual_index = _RecordingVisualIndex()
+    use_case = AnalyzeProductPhoto(
+        extractor=_CountingExtractor(_sample_rice_data()),
+        ingredients=FakeIngredientRepository(_load_catalog()),
+        products=FakeProductRepository(),
+        storage=FakeImageStorage(),
+        analysis_cache=FakeAnalysisCache(),
+        clock=FakeClock(),
+        phasher=_RealPhasher(),
+        visual_embedder=_SemanticEmbedder(),
+        visual_index=visual_index,
+    )
+    await use_case.execute(image=b"strict-phash-img", content_type="image/jpeg")
+    assert visual_index.distances == [4]
+
+
+async def test_confirm_visual_match_enforces_state_and_candidate_allowlist() -> None:
+    products = FakeProductRepository()
+    visual_index = FakeVisualIndexRepository()
+    jobs = FakeAnalysisJobRepository()
+    queue = FakeAnalysisJobQueue()
+    clock = FakeClock()
+    embedder = _MappingEmbedder(
+        {
+            b"orig": (1.0, 0.0, 0.0),
+            b"ambig": (0.82, 0.572, 0.0),
+        }
+    )
+    use_case = AnalyzeProductPhoto(
+        extractor=_CountingExtractor(_sample_rice_data()),
+        ingredients=FakeIngredientRepository(_load_catalog()),
+        products=products,
+        storage=FakeImageStorage(),
+        analysis_cache=FakeAnalysisCache(),
+        clock=clock,
+        visual_embedder=embedder,
+        visual_index=visual_index,
+        jobs=jobs,
+    )
+    first = await use_case.execute(image=b"orig", content_type="image/jpeg")
+    non_candidate_data = replace(
+        _sample_rice_data(),
+        name="Otro Producto Distinto",
+        barcode="7790000000099",
+    )
+    other_product = await AnalyzeProductPhoto(
+        extractor=_CountingExtractor(non_candidate_data),
+        ingredients=FakeIngredientRepository(_load_catalog()),
+        products=products,
+        storage=FakeImageStorage(),
+        analysis_cache=FakeAnalysisCache(),
+        clock=clock,
+    ).execute(image=b"other-image", content_type="image/jpeg")
+
+    ambig_dto = await use_case.execute(
+        image=b"ambig", content_type="image/jpeg", actor_id="user-1"
+    )
+    assert ambig_dto.job_id is not None
+
+    confirm_uc = ConfirmVisualMatch(jobs, products, queue, clock)
+    with pytest.raises(BusinessValidationError):
+        await confirm_uc.execute(
+            "user-1",
+            ambig_dto.job_id,
+            action="confirm",
+            product_id=other_product.product.id,
+        )
+
+    await confirm_uc.execute(
+        "user-1",
+        ambig_dto.job_id,
+        action="confirm",
+        product_id=first.product.id,
+    )
+
+    with pytest.raises(BusinessValidationError):
+        await confirm_uc.execute(
+            "user-1",
+            ambig_dto.job_id,
+            action="confirm",
+            product_id=first.product.id,
+        )
+
+    with pytest.raises(BusinessValidationError):
+        await confirm_uc.execute(
+            "user-1",
+            ambig_dto.job_id,
+            action="force_ocr",
+        )
 

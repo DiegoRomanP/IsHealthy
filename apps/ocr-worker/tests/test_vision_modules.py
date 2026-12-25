@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import math
+import sys
+import types
 
 import pytest
 
-from isfitness.domain.ports.vision_pipeline import DetectedRegion
+from isfitness.domain.ports.vision_pipeline import DetectedRegion, OcrLine
 from ocr_worker.detector_onnx import OnnxRegionDetector, compute_iou, nms_boxes
 from ocr_worker.preprocess import preprocess_for_ocr
 from ocr_worker.rapidocr_engine import RapidOcrEngine
@@ -45,10 +47,87 @@ def test_onnx_region_detector_returns_full_frame_fallback_when_unconfigured() ->
     assert detector.detect(b"") == []
 
 
-def test_rapidocr_engine_returns_empty_list_cleanly_without_library() -> None:
+def test_rapidocr_engine_returns_empty_list_cleanly_without_library(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(sys.modules, "rapidocr", None)
+    monkeypatch.setitem(sys.modules, "rapidocr_onnxruntime", None)
     engine = RapidOcrEngine()
     assert engine.extract_lines(b"") == []
     assert engine.extract_lines(b"fake-bytes") == []
+
+
+def test_rapidocr_engine_supports_v3_output_object(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeV3Result:
+        txts = ("Energia (kcal/kJ)", "  ", "131/546")
+        scores = (0.97, 0.50, 0.91)
+        boxes = (
+            [[10, 20], [110, 20], [110, 40], [10, 40]],
+            [[0, 0], [5, 0], [5, 5], [0, 5]],
+            [[10, 45], [80, 45], [80, 65], [10, 65]],
+        )
+
+    class FakeRapidOCR:
+        def __call__(self, image: bytes) -> FakeV3Result:
+            assert image == b"img-v3"
+            return FakeV3Result()
+
+    fake_module = types.ModuleType("rapidocr")
+    fake_module.RapidOCR = FakeRapidOCR
+    monkeypatch.setitem(sys.modules, "rapidocr", fake_module)
+    monkeypatch.setitem(sys.modules, "rapidocr_onnxruntime", None)
+
+    lines = RapidOcrEngine().extract_lines(b"img-v3")
+    assert lines == [
+        OcrLine(text="Energia (kcal/kJ)", confidence=0.97, bbox=(10, 20, 110, 40)),
+        OcrLine(text="131/546", confidence=0.91, bbox=(10, 45, 80, 65)),
+    ]
+
+
+def test_rapidocr_engine_handles_v3_empty_txts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class EmptyV3Result:
+        txts = None
+        scores = None
+        boxes = None
+
+    class FakeRapidOCR:
+        def __call__(self, image: bytes) -> EmptyV3Result:
+            return EmptyV3Result()
+
+    fake_module = types.ModuleType("rapidocr")
+    fake_module.RapidOCR = FakeRapidOCR
+    monkeypatch.setitem(sys.modules, "rapidocr", fake_module)
+
+    assert RapidOcrEngine().extract_lines(b"img-empty") == []
+
+
+def test_rapidocr_engine_falls_back_to_legacy_tuple_api(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class LegacyRapidOCR:
+        def __call__(self, image: bytes):
+            assert image == b"img-legacy"
+            return (
+                [
+                    ([[1, 2], [51, 2], [51, 22], [1, 22]], "Sodio 65 mg", "0.88"),
+                    ([[0, 0], [1, 0], [1, 1], [0, 1]], "   ", 0.2),
+                ],
+                [0.1],
+            )
+
+    legacy_module = types.ModuleType("rapidocr_onnxruntime")
+    legacy_module.RapidOCR = LegacyRapidOCR
+    monkeypatch.setitem(sys.modules, "rapidocr", None)
+    monkeypatch.setitem(sys.modules, "rapidocr_onnxruntime", legacy_module)
+
+    lines = RapidOcrEngine().extract_lines(b"img-legacy")
+    assert lines == [
+        OcrLine(text="Sodio 65 mg", confidence=0.88, bbox=(1, 2, 51, 22)),
+    ]
 
 
 def test_l2_normalize_returns_unit_norm_and_handles_zero_vector() -> None:
@@ -61,6 +140,7 @@ def test_l2_normalize_returns_unit_norm_and_handles_zero_vector() -> None:
 def test_siglip2_embedder_fallback_produces_deterministic_unit_768d_vector() -> None:
     embedder = SigLip2OnnxEmbedder(model_path="", dim=768)
     assert embedder.model_version == "fallback-hist-768-v1"
+    assert embedder.is_semantic is False
     data = bytes(range(256)) * 4
     v1 = embedder.embed(data)
     v2 = embedder.embed(data)
@@ -68,3 +148,11 @@ def test_siglip2_embedder_fallback_produces_deterministic_unit_768d_vector() -> 
     assert v1 == v2
     assert math.sqrt(sum(x * x for x in v1)) == pytest.approx(1.0)
     assert embedder.embed(b"") == tuple(0.0 for _ in range(768))
+
+
+def test_siglip2_embedder_is_semantic_when_session_present() -> None:
+    embedder = SigLip2OnnxEmbedder(model_path="", dim=768)
+    embedder._load_attempted = True
+    embedder._session = object()
+    assert embedder.is_semantic is True
+    assert embedder.model_version == "siglip2-base-p16-224-int8"

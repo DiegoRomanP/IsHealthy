@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from isfitness.application.dtos import AnalysisDTO
+from isfitness.application.errors import BusinessValidationError
 from isfitness.application.use_cases.analyze_product_photo import AnalyzeProductPhoto
 from isfitness.application.use_cases.confirm_visual_match import ConfirmVisualMatch
 from isfitness.application.use_cases.get_analysis_job import GetAnalysisJob
@@ -29,6 +31,7 @@ from isfitness.presentation.schemas.analysis import (
 router = APIRouter(prefix="/analysis", tags=["analysis"])
 
 _TERMINAL_JOB_STATUSES = frozenset({"completed", "failed", "needs_confirmation"})
+_BARCODE_RE = re.compile(r"[0-9]{8,14}")
 
 
 @router.post("")
@@ -39,11 +42,20 @@ async def analyze_photo(
     user_id: str = Depends(get_token_user_id),
     analyze: AnalyzeProductPhoto = Depends(get_analyze_product_photo),
 ) -> JSONResponse:
+    cleaned_barcode: str | None = None
+    if barcode is not None:
+        candidate = barcode.strip()
+        if candidate:
+            if _BARCODE_RE.fullmatch(candidate) is None:
+                raise BusinessValidationError(
+                    "El código de barras debe contener entre 8 y 14 dígitos"
+                )
+            cleaned_barcode = candidate
     data, content_type = await read_validated_image(image)
     dto: AnalysisDTO = await analyze.execute(
         image=data,
         content_type=content_type,
-        barcode=barcode,
+        barcode=cleaned_barcode,
         force_ocr=force_ocr,
         actor_id=user_id,
     )

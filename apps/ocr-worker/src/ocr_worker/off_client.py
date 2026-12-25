@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any
 
@@ -17,6 +18,7 @@ _USER_AGENT = "IsFitNess/2.0"
 _TWO_DECIMALS = Decimal("0.01")
 _HUNDRED = Decimal("100")
 _THOUSAND = Decimal("1000")
+_BARCODE_RE = re.compile(r"[0-9]{8,14}")
 
 
 def _to_decimal(value: Any) -> Decimal | None:
@@ -95,7 +97,7 @@ class OpenFoodFactsHttpClient:
 
     async def fetch_by_barcode(self, barcode: str) -> ExtractedProductData | None:
         code = barcode.strip()
-        if not code:
+        if not code or _BARCODE_RE.fullmatch(code) is None:
             return None
         if self._breaker is not None and not self._breaker.allow_request():
             raise CircuitOpenError("open_food_facts circuit breaker is open")

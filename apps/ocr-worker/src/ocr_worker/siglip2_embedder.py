@@ -60,6 +60,10 @@ class SigLip2OnnxEmbedder:
         return self._session
 
     @property
+    def is_semantic(self) -> bool:
+        return self._ensure_session() is not None
+
+    @property
     def model_version(self) -> str:
         if self._ensure_session() is not None:
             return _ONNX_VERSION

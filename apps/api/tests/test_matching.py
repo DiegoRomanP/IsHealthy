@@ -103,3 +103,27 @@ def test_tokens_contiguos_no_cruzan_orden():
     ]
     row = match_one("jarabe de maiz", table)
     assert row is not None and row.name == "maiz"
+
+
+def test_match_codex_sin_and_ins_codes_normalize_to_e_numbers():
+    table = [
+        Ingredient(id="ing_17", name="carragenano", aliases=("e407",), harm_score=35, category="aditivo"),
+        Ingredient(id="ing_75", name="lecitina de soja", aliases=("e322",), harm_score=15, category="aditivo"),
+        Ingredient(id="ing_116", name="fosfato de sodio", aliases=("e339",), harm_score=40, category="aditivo"),
+        Ingredient(id="ing_29", name="caramelo de sulfito amonico", aliases=("e150d",), harm_score=60, category="riesgoso"),
+    ]
+    assert match_one("SIN 407", table).id == "ing_17"
+    assert match_one("INS 407", table).id == "ing_17"
+    assert match_one("emulsionante (SIN 322(i))", table).id == "ing_75"
+    assert match_one("regulador de acidez (SIN 339(ii))", table).id == "ing_116"
+    assert match_one("colorante (INS 150d)", table).id == "ing_29"
+
+
+def test_sin_prefix_in_spanish_words_is_not_rewritten():
+    table = [
+        Ingredient(id="ing_20", name="azucar anadida", aliases=("azucar",), harm_score=0, category="nutriente"),
+        Ingredient(id="ing_17", name="carragenano", aliases=("e407",), harm_score=35, category="aditivo"),
+    ]
+    row = match_one("sin azucar", table)
+    assert row is not None and row.id == "ing_20"
+    assert match_one("sin colorantes artificiales", table) is None

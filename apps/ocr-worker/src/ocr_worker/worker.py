@@ -83,11 +83,11 @@ class AnalysisWorker:
                     event = await self._handler(payload)
                     if job_id and event is not None:
                         await self.publish_progress(job_id, event)
-                except Exception as exc:
+                except Exception:
                     if job_id:
                         await self.publish_progress(
                             job_id,
-                            {"status": "failed", "error": str(exc)},
+                            {"status": "failed", "error_code": "ocr_failed"},
                         )
                 finally:
                     await self._redis.xack(

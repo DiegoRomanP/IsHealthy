@@ -131,7 +131,7 @@ class AnalyzeProductPhoto:
         image_phash = self._compute_phash(image)
         if not force_ocr and image_phash is not None and self._visual_index is not None:
             phash_matches = await self._visual_index.find_by_phash(
-                image_phash, max_hamming_distance=6
+                image_phash, max_hamming_distance=4
             )
             for match in phash_matches:
                 product = await self._products.get(match.product_id)
@@ -321,8 +321,15 @@ class AnalyzeProductPhoto:
         except Exception:
             return None
 
+    def _has_semantic_embedder(self) -> bool:
+        if self._visual_embedder is None:
+            return False
+        if getattr(self._visual_embedder, "is_semantic", True) is False:
+            return False
+        return not self._visual_embedder.model_version.startswith("fallback-")
+
     def _compute_embedding(self, image: bytes) -> tuple[float, ...] | None:
-        if self._visual_embedder is None or self._visual_index is None:
+        if not self._has_semantic_embedder() or self._visual_index is None:
             return None
         try:
             return self._visual_embedder.embed(image)
@@ -338,7 +345,7 @@ class AnalyzeProductPhoto:
         barcode: str | None,
         actor_id: str | None,
     ) -> AnalysisDTO | None:
-        if self._visual_index is None or self._visual_embedder is None:
+        if self._visual_index is None or not self._has_semantic_embedder():
             return None
         matches = await self._visual_index.search_similar(
             embedding,
@@ -436,7 +443,7 @@ class AnalyzeProductPhoto:
     ) -> None:
         if (
             self._visual_index is None
-            or self._visual_embedder is None
+            or not self._has_semantic_embedder()
             or embedding is None
         ):
             return
