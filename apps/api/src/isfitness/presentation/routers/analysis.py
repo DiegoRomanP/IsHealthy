@@ -1,23 +1,29 @@
-"""Router analysis: POST /api/v1/analysis (.docs/backend/api.md §9).
-
-Multipart "image" (jpeg/png/webp, máx 8 MB). 202 análisis nuevo
-(cached=false) · 200 cache hit (cached=true).
-"""
 from __future__ import annotations
 
+import json
+from collections.abc import AsyncIterator
+
 from fastapi import APIRouter, Depends, File, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from isfitness.application.dtos import AnalysisDTO
 from isfitness.application.use_cases.analyze_product_photo import AnalyzeProductPhoto
+from isfitness.application.use_cases.get_analysis_job import GetAnalysisJob
+from isfitness.domain.ports.job_queue import AnalysisJobQueue
 from isfitness.presentation.dependencies import (
+    get_analysis_job_queue,
     get_analyze_product_photo,
+    get_get_analysis_job,
     get_token_user_id,
 )
 from isfitness.presentation.image_upload import read_validated_image
-from isfitness.presentation.mappers import analysis_to_schema
+from isfitness.presentation.mappers import analysis_job_to_schema, analysis_to_schema
+from isfitness.presentation.schemas.analysis import AnalysisJobSchema
 
 router = APIRouter(prefix="/analysis", tags=["analysis"])
+
+_TERMINAL_JOB_STATUSES = frozenset({"completed", "failed", "needs_confirmation"})
+
 
 @router.post("")
 async def analyze_photo(
@@ -33,6 +39,47 @@ async def analyze_photo(
     status_code = 200 if dto.cached else 202
     return JSONResponse(
         status_code=status_code,
-        content=schema.model_dump(mode="json"),  # fechas ISO-Z + floats
+        content=schema.model_dump(mode="json"),
         media_type="application/json; charset=utf-8",
+    )
+
+
+@router.get("/jobs/{job_id}", response_model=AnalysisJobSchema)
+async def get_analysis_job(
+    job_id: str,
+    user_id: str = Depends(get_token_user_id),
+    use_case: GetAnalysisJob = Depends(get_get_analysis_job),
+) -> AnalysisJobSchema:
+    dto = await use_case.execute(actor_id=user_id, job_id=job_id)
+    return analysis_job_to_schema(dto)
+
+
+@router.get("/jobs/{job_id}/stream")
+async def stream_analysis_job(
+    job_id: str,
+    user_id: str = Depends(get_token_user_id),
+    use_case: GetAnalysisJob = Depends(get_get_analysis_job),
+    job_queue: AnalysisJobQueue = Depends(get_analysis_job_queue),
+) -> StreamingResponse:
+    dto = await use_case.execute(actor_id=user_id, job_id=job_id)
+    initial_payload = analysis_job_to_schema(dto).model_dump_json()
+
+    async def event_stream() -> AsyncIterator[str]:
+        yield f"data: {initial_payload}\n\n"
+        if dto.status in _TERMINAL_JOB_STATUSES:
+            return
+        async for raw_event in job_queue.subscribe_events(job_id):
+            text_event = raw_event.decode("utf-8")
+            yield f"data: {text_event}\n\n"
+            try:
+                parsed = json.loads(text_event)
+            except ValueError:
+                continue
+            if isinstance(parsed, dict) and parsed.get("status") in _TERMINAL_JOB_STATUSES:
+                break
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

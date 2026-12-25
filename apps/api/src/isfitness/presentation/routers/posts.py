@@ -1,4 +1,3 @@
-"""Router posts: POST /posts · GET /posts/{id} · DELETE /posts/{id}."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, status
@@ -15,10 +14,7 @@ from isfitness.presentation.dependencies import (
     get_token_user_id,
 )
 from isfitness.presentation.mappers import post_to_schema
-from isfitness.presentation.schemas.posts import (
-    CreatePostRequest,
-    PostResponse,
-)
+from isfitness.presentation.schemas.posts import CreatePostRequest, PostResponse
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
@@ -34,6 +30,8 @@ async def create_post(
         content=payload.content,
         image_id=payload.image_id,
         product_id=payload.product_id,
+        post_type=payload.post_type,
+        alternative_product_id=payload.alternative_product_id,
     )
     return PostResponse(post=post_to_schema(dto))
 

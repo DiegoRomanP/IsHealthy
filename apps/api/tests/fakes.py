@@ -480,6 +480,59 @@ class NoopFeedCache:
 
         self.pages[key] = FeedPage.model_validate_json(payload)
 
+    async def get_page(
+        self,
+        version: int,
+        viewer_id: str,
+        cursor: str | None,
+        limit: int,
+        post_type: str | None = None,
+    ) -> bytes | None:
+        key = (
+            f"feed:v{version}:viewer={viewer_id}"
+            f":type={post_type or 'all'}"
+            f":cursor={cursor or ''}:limit={limit}"
+        )
+        return await self.get(key)
+
+    async def set_page(
+        self,
+        version: int,
+        viewer_id: str,
+        cursor: str | None,
+        limit: int,
+        payload: bytes,
+        ttl_seconds: int,
+        post_type: str | None = None,
+    ) -> None:
+        key = (
+            f"feed:v{version}:viewer={viewer_id}"
+            f":type={post_type or 'all'}"
+            f":cursor={cursor or ''}:limit={limit}"
+        )
+        await self.set(key, payload, ttl_seconds)
+
     async def invalidate(self) -> None:
         self.invalidations += 1
         self.pages.clear()
+
+
+FakeFeedCache = NoopFeedCache
+
+
+class FakeAnalysisJobQueue:
+    def __init__(self, events: dict[str, list[bytes]] | None = None) -> None:
+        self.enqueued: list[object] = []
+        self.published: list[tuple[str, bytes]] = []
+        self._events = dict(events or {})
+
+    async def enqueue(self, payload: object) -> None:
+        self.enqueued.append(payload)
+
+    async def publish_event(self, job_id: str, payload: bytes) -> None:
+        self.published.append((job_id, payload))
+        self._events.setdefault(job_id, []).append(payload)
+
+    async def subscribe_events(self, job_id: str):
+        for event in list(self._events.get(job_id, [])):
+            yield event

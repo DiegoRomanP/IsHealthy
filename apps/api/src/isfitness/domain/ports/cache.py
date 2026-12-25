@@ -21,8 +21,27 @@ class FeedCache(Protocol):
 
     async def set(self, key: str, payload: bytes, ttl_seconds: int) -> None: ...
 
+    async def get_page(
+        self,
+        version: int,
+        viewer_id: str,
+        cursor: str | None,
+        limit: int,
+        post_type: str | None = None,
+    ) -> bytes | None: ...
+
+    async def set_page(
+        self,
+        version: int,
+        viewer_id: str,
+        cursor: str | None,
+        limit: int,
+        payload: bytes,
+        ttl_seconds: int,
+        post_type: str | None = None,
+    ) -> None: ...
+
     async def invalidate(self) -> None:
-        """Bump de versión: las claves viejas dejan de consultarse."""
         ...
 
 

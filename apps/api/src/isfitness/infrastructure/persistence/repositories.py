@@ -1,8 +1,3 @@
-"""Adaptadores SQLAlchemy 2.0 (async) de los puertos de dominio.
-
-Los métodos mutantes hacen flush (no commit): la sesión se compromete al
-final de la petición en presentation/dependencies.py:get_db.
-"""
 from __future__ import annotations
 
 from datetime import datetime
@@ -14,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from isfitness.application.errors import AlreadyExistsError
+from isfitness.domain.entities.claim_alert import ClaimAlert
 from isfitness.domain.entities.comment import Comment
 from isfitness.domain.entities.health_score import Warning
 from isfitness.domain.entities.ingredient import Ingredient
@@ -52,6 +48,8 @@ def _post_from_orm(obj: PostORM) -> Post:
         image_id=obj.image_id,
         product_id=obj.product_id,
         created_at=obj.created_at,
+        post_type=obj.post_type or "discovery",
+        alternative_product_id=obj.alternative_product_id,
     )
 
 
@@ -128,6 +126,32 @@ def _matches_to_json(matches: tuple[IngredientMatch, ...]) -> list[dict]:
     ]
 
 
+def _claim_alerts_from_json(data: list[dict] | None) -> tuple[ClaimAlert, ...]:
+    return tuple(
+        ClaimAlert(
+            code=item["code"],
+            severity=item["severity"],
+            claim_detected=item["claim_detected"],
+            evidence=tuple(item.get("evidence") or ()),
+            explanation=item["explanation"],
+        )
+        for item in (data or [])
+    )
+
+
+def _claim_alerts_to_json(alerts: tuple[ClaimAlert, ...]) -> list[dict]:
+    return [
+        {
+            "code": a.code,
+            "severity": a.severity,
+            "claim_detected": a.claim_detected,
+            "evidence": list(a.evidence),
+            "explanation": a.explanation,
+        }
+        for a in alerts
+    ]
+
+
 def _product_from_orm(obj: ProductORM) -> Product:
     return Product(
         id=obj.id,
@@ -144,6 +168,15 @@ def _product_from_orm(obj: ProductORM) -> Product:
             for w in (obj.warnings or [])
         ),
         analysis_count=obj.analysis_count or 0,
+        barcode=obj.barcode,
+        category=obj.category,
+        nova_group=obj.nova_group,
+        front_claims=tuple(obj.front_claims or ()),
+        claim_alerts=_claim_alerts_from_json(obj.claim_alerts),
+        verification_status=obj.verification_status or "unverified",
+        ocr_confidence=float(obj.ocr_confidence) if obj.ocr_confidence is not None else None,
+        recognition_source=obj.recognition_source or "ocr_fast",
+        image_id=obj.image_id,
     )
 
 
@@ -193,7 +226,7 @@ class SqlAlchemyUserRepository:
         )
         try:
             await self._session.flush()
-        except IntegrityError as exc:  # carrera concurrente sobre unique
+        except IntegrityError as exc:
             raise AlreadyExistsError("El email o username ya está registrado") from exc
         return user
 
@@ -215,11 +248,13 @@ class SqlAlchemyPostRepository:
                 image_id=post.image_id,
                 product_id=post.product_id,
                 created_at=post.created_at,
+                post_type=post.post_type,
+                alternative_product_id=post.alternative_product_id,
             )
         )
         try:
             await self._session.flush()
-        except IntegrityError as exc:  # FK de product_id inexistente, etc.
+        except IntegrityError as exc:
             raise AlreadyExistsError("El post viola una restricción de integridad") from exc
         return post
 
@@ -229,12 +264,16 @@ class SqlAlchemyPostRepository:
             await self._session.delete(obj)
             await self._session.flush()
 
-    async def list_feed(self, cursor: CursorKey | None, limit: int) -> list[Post]:
+    async def list_feed(
+        self, cursor: CursorKey | None, limit: int, post_type: str | None = None
+    ) -> list[Post]:
         stmt = (
             select(PostORM)
             .order_by(PostORM.created_at.desc(), PostORM.id.desc())
             .limit(limit)
         )
+        if post_type is not None:
+            stmt = stmt.where(PostORM.post_type == post_type)
         if cursor is not None:
             created_at, entity_id = cursor
             stmt = stmt.where(tuple_(PostORM.created_at, PostORM.id) < (created_at, entity_id))
@@ -354,6 +393,12 @@ class SqlAlchemyProductRepository:
         )
         return _product_from_orm(obj) if obj is not None else None
 
+    async def get_by_barcode(self, barcode: str) -> Product | None:
+        obj = await self._session.scalar(
+            select(ProductORM).where(ProductORM.barcode == barcode)
+        )
+        return _product_from_orm(obj) if obj is not None else None
+
     async def add(self, product: Product) -> Product:
         try:
             async with self._session.begin_nested():
@@ -373,6 +418,19 @@ class SqlAlchemyProductRepository:
                             for w in product.warnings
                         ],
                         analysis_count=product.analysis_count,
+                        barcode=product.barcode,
+                        category=product.category,
+                        nova_group=product.nova_group,
+                        front_claims=list(product.front_claims),
+                        claim_alerts=_claim_alerts_to_json(product.claim_alerts),
+                        verification_status=product.verification_status,
+                        ocr_confidence=(
+                            Decimal(str(round(product.ocr_confidence, 3)))
+                            if product.ocr_confidence is not None
+                            else None
+                        ),
+                        recognition_source=product.recognition_source,
+                        image_id=product.image_id,
                     )
                 )
                 await self._session.flush()
@@ -389,8 +447,6 @@ class SqlAlchemyProductRepository:
             .limit(limit)
         )
         if query:
-            # Escapar comodines del usuario antes de envolver en %...%:
-            # sin esto, un `%` o `_` del input actúa como wildcard de ilike.
             escaped = (
                 query.strip()
                 .replace("\\", "\\\\")
@@ -411,6 +467,35 @@ class SqlAlchemyProductRepository:
             )
         objs = (await self._session.scalars(stmt)).all()
         return [_product_from_orm(obj) for obj in objs]
+
+    async def list_alternatives(
+        self, category: str, min_score: int, exclude_product_id: str, limit: int
+    ) -> list[Product]:
+        stmt = (
+            select(ProductORM)
+            .where(
+                ProductORM.category == category,
+                ProductORM.score.is_not(None),
+                ProductORM.score >= min_score,
+                ProductORM.id != exclude_product_id,
+            )
+            .order_by(
+                ProductORM.score.desc(),
+                ProductORM.analysis_count.desc(),
+                ProductORM.id.asc(),
+            )
+            .limit(limit)
+        )
+        objs = (await self._session.scalars(stmt)).all()
+        return [_product_from_orm(obj) for obj in objs]
+
+    async def update_verification_status(self, product_id: str, status: str) -> None:
+        stmt = (
+            update(ProductORM)
+            .where(ProductORM.id == product_id)
+            .values(verification_status=status)
+        )
+        await self._session.execute(stmt)
 
     async def bump_analysis_count(self, product_id: str) -> None:
         stmt = (

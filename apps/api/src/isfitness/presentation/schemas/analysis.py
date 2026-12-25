@@ -1,12 +1,31 @@
-"""Schemas de POST /api/v1/analysis (.docs/backend/api.md §9)."""
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from isfitness.presentation.schemas.common import ISODateTime
+
+RecognitionSourceLiteral = Literal[
+    "cache",
+    "barcode",
+    "visual",
+    "ocr_fast",
+    "ocr_vlm",
+    "manual",
+    "open_food_facts",
+]
+VerificationStatusLiteral = Literal["unverified", "community_verified", "disputed"]
+AnalysisJobStatusLiteral = Literal[
+    "queued",
+    "processing",
+    "needs_confirmation",
+    "completed",
+    "failed",
+]
 
 
 class NutritionSchema(BaseModel):
-    """Tabla nutricional por porción; null cuando no está declarada."""
-
     model_config = ConfigDict(extra="forbid")
 
     serving_size: str | None = None
@@ -20,8 +39,6 @@ class NutritionSchema(BaseModel):
 
 
 class AnalysisIngredientSchema(BaseModel):
-    """Ingrediente del envase + su fila matched en la tabla (§9)."""
-
     model_config = ConfigDict(extra="forbid")
 
     name: str
@@ -34,9 +51,47 @@ class AnalysisIngredientSchema(BaseModel):
 class AnalysisWarningSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    type: str  # ingredient | nutrient
+    type: str
     code: str
     message: str
+
+
+class ClaimAlertSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str
+    severity: Literal["low", "medium", "high"]
+    claim_detected: str
+    evidence: list[str]
+    explanation: str
+
+
+class VisualCandidateSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_id: str
+    name: str
+    brand: str | None = None
+    score: int | None = None
+    classification: str | None = None
+    similarity: float
+    image_id: str | None = None
+
+
+class AnalysisJobSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    status: AnalysisJobStatusLiteral
+    image_id: str
+    barcode: str | None = None
+    result_product_id: str | None = None
+    candidates: list[VisualCandidateSchema] = Field(default_factory=list)
+    ocr_provider: str | None = None
+    latency_ms: int | None = None
+    error_code: str | None = None
+    created_at: ISODateTime
+    updated_at: ISODateTime
 
 
 class AnalysisProductRefSchema(BaseModel):
@@ -50,19 +105,27 @@ class AnalysisProductRefSchema(BaseModel):
 class AnalysisSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    fingerprint: str  # "sha256:<hex>"
+    fingerprint: str
     product: AnalysisProductRefSchema
     ingredients: list[AnalysisIngredientSchema]
     nutrition: NutritionSchema
     score: int
     classification: str
     warnings: list[AnalysisWarningSchema]
+    claim_alerts: list[ClaimAlertSchema] = Field(default_factory=list)
+    nova_group: int | None = None
+    barcode: str | None = None
+    category: str | None = None
+    recognition_source: RecognitionSourceLiteral = "ocr_fast"
+    confidence: float | None = None
+    requires_confirmation: bool = False
+    disclaimer: str | None = None
+    verification_status: VerificationStatusLiteral = "unverified"
 
 
 class AnalysisResponse(BaseModel):
-    """202 análisis nuevo · 200 cache hit (.docs/backend/api.md §9)."""
-
     model_config = ConfigDict(extra="forbid")
 
     analysis: AnalysisSchema
     cached: bool
+    candidates: list[VisualCandidateSchema] = Field(default_factory=list)

@@ -16,11 +16,15 @@ from isfitness.application.use_cases.analyze_product_photo import AnalyzeProduct
 from isfitness.application.use_cases.create_comment import CreateComment
 from isfitness.application.use_cases.create_post import CreatePost
 from isfitness.application.use_cases.delete_post import DeletePost
+from isfitness.application.use_cases.get_analysis_job import GetAnalysisJob
 from isfitness.application.use_cases.get_feed import GetFeed
 from isfitness.application.use_cases.get_image import GetImage
 from isfitness.application.use_cases.get_me import GetMe
 from isfitness.application.use_cases.get_post import GetPost
 from isfitness.application.use_cases.get_product import GetProduct
+from isfitness.application.use_cases.get_product_alternatives import (
+    GetProductAlternatives,
+)
 from isfitness.application.use_cases.like_post import LikePost
 from isfitness.application.use_cases.list_comments import ListComments
 from isfitness.application.use_cases.login_user import LoginUser
@@ -29,21 +33,26 @@ from isfitness.application.use_cases.score_product import ScoreProduct
 from isfitness.application.use_cases.search_products import SearchProducts
 from isfitness.application.use_cases.unlike_post import UnlikePost
 from isfitness.application.use_cases.upload_image import UploadImage
+from isfitness.application.use_cases.verify_product import VerifyProduct
 from isfitness.domain.entities.user import UserRef
 from isfitness.domain.ports.cache import AnalysisCache, FeedCache
 from isfitness.domain.ports.clock import Clock
 from isfitness.domain.ports.extractor import ProductExtractor
 from isfitness.domain.ports.hasher import PasswordHasher
+from isfitness.domain.ports.job_queue import AnalysisJobQueue
 from isfitness.domain.ports.repositories import (
+    AnalysisJobRepository,
     CommentRepository,
     IngredientRepository,
     LikeRepository,
     PostRepository,
     ProductRepository,
+    ProductVerificationRepository,
     UserRepository,
 )
 from isfitness.domain.ports.storage import ImageStorage, PostImageStorage
 from isfitness.domain.ports.token import TokenService
+from isfitness.domain.ports.visual_index import VisualIndexRepository
 from isfitness.infrastructure.auth.clock import SystemClock
 from isfitness.infrastructure.auth.hasher import PasslibPasswordHasher
 from isfitness.infrastructure.auth.token import JoseTokenService
@@ -55,6 +64,9 @@ from isfitness.infrastructure.cache.ingredient_cache import (
 )
 from isfitness.infrastructure.config import Settings, get_settings
 from isfitness.infrastructure.persistence.engine import get_session_factory
+from isfitness.infrastructure.persistence.job_repository import (
+    SqlAlchemyAnalysisJobRepository,
+)
 from isfitness.infrastructure.persistence.repositories import (
     SqlAlchemyCommentRepository,
     SqlAlchemyIngredientRepository,
@@ -63,6 +75,13 @@ from isfitness.infrastructure.persistence.repositories import (
     SqlAlchemyProductRepository,
     SqlAlchemyUserRepository,
 )
+from isfitness.infrastructure.persistence.verification_repository import (
+    SqlAlchemyProductVerificationRepository,
+)
+from isfitness.infrastructure.persistence.visual_repository import (
+    SqlAlchemyVisualIndexRepository,
+)
+from isfitness.infrastructure.queue.redis_job_queue import RedisAnalysisJobQueue
 from isfitness.infrastructure.storage.minio_storage import MinioStorage
 from isfitness.infrastructure.vision.fake_extractor import FakeGeminiExtractor
 from isfitness.infrastructure.vision.gemini_client import GeminiVisionClient
@@ -102,6 +121,33 @@ def get_like_repo(db: AsyncSession = Depends(get_db)) -> LikeRepository:
 
 def get_product_repo(db: AsyncSession = Depends(get_db)) -> ProductRepository:
     return SqlAlchemyProductRepository(db)
+
+
+def get_visual_index_repo(
+    db: AsyncSession = Depends(get_db),
+) -> VisualIndexRepository:
+    return SqlAlchemyVisualIndexRepository(db)
+
+
+def get_verification_repo(
+    db: AsyncSession = Depends(get_db),
+) -> ProductVerificationRepository:
+    return SqlAlchemyProductVerificationRepository(db)
+
+
+def get_analysis_job_repo(
+    db: AsyncSession = Depends(get_db),
+) -> AnalysisJobRepository:
+    return SqlAlchemyAnalysisJobRepository(db)
+
+
+@lru_cache
+def _get_analysis_job_queue_singleton() -> RedisAnalysisJobQueue:
+    return RedisAnalysisJobQueue(get_settings().redis_url)
+
+
+def get_analysis_job_queue() -> AnalysisJobQueue:
+    return _get_analysis_job_queue_singleton()
 
 
 @lru_cache
@@ -346,3 +392,23 @@ def get_get_image(
     storage: PostImageStorage = Depends(get_post_image_storage),
 ) -> GetImage:
     return GetImage(storage)
+
+
+def get_verify_product(
+    products: ProductRepository = Depends(get_product_repo),
+    verifications: ProductVerificationRepository = Depends(get_verification_repo),
+    clock: Clock = Depends(get_clock),
+) -> VerifyProduct:
+    return VerifyProduct(products, verifications, clock)
+
+
+def get_get_product_alternatives(
+    products: ProductRepository = Depends(get_product_repo),
+) -> GetProductAlternatives:
+    return GetProductAlternatives(products)
+
+
+def get_get_analysis_job(
+    jobs: AnalysisJobRepository = Depends(get_analysis_job_repo),
+) -> GetAnalysisJob:
+    return GetAnalysisJob(jobs)

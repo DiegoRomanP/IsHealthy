@@ -1,9 +1,18 @@
-"""Schemas de posts y feed (.docs/backend/api.md §3, §5, §6)."""
 from __future__ import annotations
+
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from isfitness.presentation.schemas.common import ISODateTime, UserRefSchema
+
+PostTypeLiteral = Literal[
+    "warning",
+    "misleading_claim",
+    "review",
+    "alternative",
+    "discovery",
+]
 
 
 class ProductRefSchema(BaseModel):
@@ -12,7 +21,6 @@ class ProductRefSchema(BaseModel):
     id: str
     name: str
     brand: str | None = None
-    # Placeholder Etapa 2: el análisis de fotos los poblará.
     score: int | None = None
     classification: str | None = None
 
@@ -23,6 +31,8 @@ class CreatePostRequest(BaseModel):
     content: str | None = Field(default=None, max_length=2000)
     image_id: str | None = Field(default=None, max_length=25)
     product_id: str | None = Field(default=None, max_length=25)
+    post_type: PostTypeLiteral = "discovery"
+    alternative_product_id: str | None = Field(default=None, max_length=25)
 
     @field_validator("content", mode="before")
     @classmethod
@@ -50,6 +60,8 @@ class PostSchema(BaseModel):
     likes_count: int
     liked_by_me: bool
     created_at: ISODateTime
+    post_type: PostTypeLiteral = "discovery"
+    alternative_product: ProductRefSchema | None = None
 
 
 class PostResponse(BaseModel):
