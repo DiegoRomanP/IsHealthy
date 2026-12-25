@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_RECOGNITION_DISCLAIMER,
+  alternativesResponseSchema,
+  analysisJobSchema,
+  analysisResponseSchema,
   analysisSchema,
+  claimAlertSchema,
+  confirmVisualMatchRequestSchema,
+  createPostRequestSchema,
   feedResponseSchema,
   nutritionSchema,
   postSchema,
@@ -8,6 +15,9 @@ import {
   productRefSchema,
   productResponseSchema,
   productsResponseSchema,
+  verificationSummarySchema,
+  verifyProductRequestSchema,
+  visualCandidateSchema,
 } from '../services/schemas';
 
 /**
@@ -143,5 +153,149 @@ describe('productos con campos nullables (contrato Pydantic)', () => {
       next_cursor: null,
     });
     expect(parsed.products[0].score).toBeNull();
+  });
+});
+
+describe('contratos v2 y compatibilidad hacia atrás', () => {
+  it('asigna post_type discovery por defecto en posts v1 y acepta alternative_product', () => {
+    const v1Parsed = postSchema.parse(postConTexto);
+    expect(v1Parsed.post_type).toBe('discovery');
+    expect(v1Parsed.alternative_product).toBeUndefined();
+
+    const alt = {
+      id: 'prod_alt',
+      name: 'Barrita avena',
+      brand: 'Puro',
+      score: 74,
+      classification: 'saludable',
+    };
+    const v2Parsed = postSchema.parse({
+      ...postConTexto,
+      post_type: 'misleading_claim',
+      alternative_product: alt,
+    });
+    expect(v2Parsed.post_type).toBe('misleading_claim');
+    expect(v2Parsed.alternative_product?.id).toBe('prod_alt');
+    expect(() => postSchema.parse({ ...postConTexto, post_type: 'invalid' })).toThrow();
+  });
+
+  it('parsea analysisSchema y analysisResponseSchema con metadata v2', () => {
+    const alert = claimAlertSchema.parse({
+      code: 'MISLEADING_WHOLE_GRAIN',
+      severity: 'high',
+      claim_detected: '100% integral',
+      evidence: ['harina refinada'],
+      explanation: 'Primer ingrediente refinado.',
+    });
+    const candidate = visualCandidateSchema.parse({
+      product_id: 'prod_1',
+      name: 'Snack BerryBite',
+      brand: 'Fruta&Go',
+      score: 74,
+      classification: 'saludable',
+      similarity: 0.91,
+      image_id: 'img_1',
+    });
+
+    const parsed = analysisResponseSchema.parse({
+      analysis: {
+        ...analysis,
+        claim_alerts: [alert],
+        nova_group: 4,
+        barcode: '7791234567890',
+        category: 'barritas',
+        recognition_source: 'visual',
+        confidence: 0.91,
+        requires_confirmation: true,
+        disclaimer: DEFAULT_RECOGNITION_DISCLAIMER,
+        verification_status: 'community_verified',
+      },
+      cached: true,
+      job_id: 'job_1',
+      status: 'needs_confirmation',
+      candidates: [candidate],
+    });
+
+    expect(parsed.analysis.claim_alerts).toHaveLength(1);
+    expect(parsed.analysis.nova_group).toBe(4);
+    expect(parsed.analysis.recognition_source).toBe('visual');
+    expect(parsed.analysis.disclaimer).toBe(DEFAULT_RECOGNITION_DISCLAIMER);
+    expect(parsed.candidates?.[0].similarity).toBe(0.91);
+    expect(() => analysisSchema.parse({ ...analysis, nova_group: 5 })).toThrow();
+  });
+
+  it('parsea productDetailSchema con metadata v2 opcional', () => {
+    const parsed = productDetailSchema.parse({
+      id: 'prod_1',
+      name: 'Snack BerryBite',
+      brand: null,
+      fingerprint: 'sha256:abc',
+      score: 28,
+      classification: 'no_saludable',
+      nutrition: nutritionConNulls,
+      warnings: [],
+      analysis_count: 2,
+      created_at: '2026-12-25T00:00:00Z',
+      barcode: '7791234567890',
+      category: 'snacks',
+      nova_group: 4,
+      front_claims: ['integral'],
+      claim_alerts: [],
+      verification_status: 'disputed',
+      image_id: 'img_1',
+    });
+    expect(parsed.barcode).toBe('7791234567890');
+    expect(parsed.verification_status).toBe('disputed');
+  });
+
+  it('parsea analysisJobSchema, verificationSummarySchema y alternativas', () => {
+    const job = analysisJobSchema.parse({
+      id: 'job_1',
+      status: 'queued',
+      image_id: 'img_1',
+      barcode: null,
+      result_product_id: null,
+      ocr_provider: null,
+      latency_ms: null,
+      error_code: null,
+      created_at: '2026-12-25T00:00:00Z',
+      updated_at: '2026-12-25T00:00:00Z',
+    });
+    expect(job.candidates).toEqual([]);
+
+    const summary = verificationSummarySchema.parse({
+      status: 'community_verified',
+      confirms_count: 4,
+      disputes_count: 0,
+      user_verdict: 'confirm',
+    });
+    expect(summary.confirms_count).toBe(4);
+
+    const alts = alternativesResponseSchema.parse({ alternatives: [] });
+    expect(alts.alternatives).toEqual([]);
+  });
+
+  it('valida requests v2 de verify, confirm y createPost', () => {
+    expect(
+      verifyProductRequestSchema.parse({
+        verdict: 'dispute_formula_changed',
+        notes: 'Cambió receta',
+        suggested_correction: { nova_group: 4 },
+      }).verdict,
+    ).toBe('dispute_formula_changed');
+
+    expect(
+      confirmVisualMatchRequestSchema.parse({ action: 'confirm', product_id: 'prod_1' }).action,
+    ).toBe('confirm');
+    expect(confirmVisualMatchRequestSchema.parse({ action: 'force_ocr' }).action).toBe('force_ocr');
+    expect(() => confirmVisualMatchRequestSchema.parse({ action: 'confirm' })).toThrow();
+
+    expect(
+      createPostRequestSchema.parse({
+        product_id: 'prod_1',
+        post_type: 'alternative',
+        alternative_product_id: 'prod_2',
+      }).post_type,
+    ).toBe('alternative');
   });
 });
