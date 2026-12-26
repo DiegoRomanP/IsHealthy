@@ -1,3 +1,4 @@
+import { ZodError } from 'zod';
 import type {
   AlternativesResponse,
   AnalysisJob,
@@ -35,8 +36,21 @@ export class ApiError extends Error {
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
-  if (error instanceof Error) return error.message;
-  return 'Ocurrió un error inesperado';
+  if (error instanceof ZodError) {
+    console.error('[schema-validation]', error.issues);
+    return 'La respuesta del servidor no tiene el formato esperado. Inténtalo de nuevo.';
+  }
+  if (error instanceof TypeError) {
+    return 'No se pudo conectar con el servidor. Verifica tu conexión.';
+  }
+  if (error instanceof Error) {
+    const trimmed = error.message.trim();
+    if (!trimmed || trimmed.startsWith('[') || trimmed.startsWith('{')) {
+      return 'Ocurrió un error inesperado. Inténtalo de nuevo.';
+    }
+    return error.message;
+  }
+  return 'Ocurrió un error inesperado. Inténtalo de nuevo.';
 }
 
 export interface ListParams {
