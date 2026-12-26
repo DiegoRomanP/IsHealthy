@@ -196,7 +196,7 @@ def _get_extractor_singleton() -> ProductExtractor:
         return FakeGeminiExtractor()
     if settings.gemini_api_key:
         return GeminiVisionClient(settings.gemini_api_key, settings.gemini_model)
-    if settings.ocr_mode == "free" and settings.ocr_vlm_endpoint:
+    if settings.ocr_mode == "free":
         return FreeOcrProductExtractor(
             vlm_endpoint=settings.ocr_vlm_endpoint,
             vlm_model=settings.ocr_vlm_model,

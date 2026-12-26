@@ -31,13 +31,18 @@ class FreeOcrProductExtractor:
     def _ensure_pipeline(self) -> Any:
         if self._pipeline is not None:
             return self._pipeline
-        from ocr_worker.barcode import ZxingBarcodeReader
-        from ocr_worker.circuit_breaker import CircuitBreaker
-        from ocr_worker.detector_onnx import YoloRegionDetector
-        from ocr_worker.pipeline import FreeOcrPipeline
-        from ocr_worker.rapidocr_engine import RapidOcrEngine
-        from ocr_worker.siglip2_embedder import SigLip2OnnxEmbedder
-        from ocr_worker.vlm_fallback import FrontierVlmClient
+        try:
+            from ocr_worker.barcode import ZxingBarcodeReader
+            from ocr_worker.circuit_breaker import CircuitBreaker
+            from ocr_worker.detector_onnx import YoloRegionDetector
+            from ocr_worker.pipeline import FreeOcrPipeline
+            from ocr_worker.rapidocr_engine import RapidOcrEngine
+            from ocr_worker.siglip2_embedder import SigLip2OnnxEmbedder
+            from ocr_worker.vlm_fallback import FrontierVlmClient
+        except ImportError as exc:
+            raise ExtractionFailedError(
+                "El motor OCR local no está instalado en la API. Ejecuta `uv sync --extra ocr` en apps/api o configura GEMINI_API_KEY / OCR_MODE=fake."
+            ) from exc
 
         vlm_client = (
             FrontierVlmClient(
@@ -49,10 +54,15 @@ class FreeOcrProductExtractor:
             if self._vlm_endpoint
             else None
         )
+        ocr_engine = RapidOcrEngine()
+        if vlm_client is None and ocr_engine._ensure_engine() is None:
+            raise ExtractionFailedError(
+                "RapidOCR (ONNX) no está disponible en el entorno de la API. Ejecuta `uv sync --extra ocr` en apps/api o configura GEMINI_API_KEY / OCR_MODE=fake."
+            )
         self._pipeline = FreeOcrPipeline(
             barcode_reader=ZxingBarcodeReader(),
             region_detector=YoloRegionDetector(self._detector_model_path),
-            ocr_engine=RapidOcrEngine(),
+            ocr_engine=ocr_engine,
             embedder=SigLip2OnnxEmbedder(self._embedder_model_path),
             vlm_client=vlm_client,
             ocr_confidence_threshold=self._ocr_confidence_threshold,

@@ -21,6 +21,14 @@ dependencies = [
     "python-multipart>=0.0.20",
 ]
 
+[project.optional-dependencies]
+ocr = [
+    "isfitness-ocr-worker[onnx]",
+]
+
+[tool.uv.sources]
+isfitness-ocr-worker = { path = "../ocr-worker", editable = true }
+
 [dependency-groups]
 dev = [
     "pytest>=8.3.0",
