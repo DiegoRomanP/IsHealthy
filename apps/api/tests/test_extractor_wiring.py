@@ -58,7 +58,7 @@ async def test_free_ocr_extract_raises_when_ocr_worker_missing(monkeypatch):
 
     def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
         if name == "ocr_worker" or name.startswith("ocr_worker."):
-            raise ImportError("No module named 'ocr_worker'")
+            raise ModuleNotFoundError("No module named 'ocr_worker'")
         return real_import(name, globals, locals, fromlist, level)
 
     monkeypatch.setattr(builtins, "__import__", fake_import)
@@ -81,7 +81,7 @@ async def test_free_ocr_extract_raises_when_rapidocr_unavailable_without_vlm(mon
     fake_cb.CircuitBreaker = lambda: object()
 
     fake_detector = types.ModuleType("ocr_worker.detector_onnx")
-    fake_detector.YoloRegionDetector = lambda path: object()
+    fake_detector.OnnxRegionDetector = lambda path: object()
 
     fake_pipeline = types.ModuleType("ocr_worker.pipeline")
     fake_pipeline.FreeOcrPipeline = lambda **kwargs: object()

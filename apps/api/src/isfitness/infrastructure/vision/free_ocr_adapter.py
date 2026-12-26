@@ -34,12 +34,12 @@ class FreeOcrProductExtractor:
         try:
             from ocr_worker.barcode import ZxingBarcodeReader
             from ocr_worker.circuit_breaker import CircuitBreaker
-            from ocr_worker.detector_onnx import YoloRegionDetector
+            from ocr_worker.detector_onnx import OnnxRegionDetector
             from ocr_worker.pipeline import FreeOcrPipeline
             from ocr_worker.rapidocr_engine import RapidOcrEngine
             from ocr_worker.siglip2_embedder import SigLip2OnnxEmbedder
             from ocr_worker.vlm_fallback import FrontierVlmClient
-        except ImportError as exc:
+        except ModuleNotFoundError as exc:
             raise ExtractionFailedError(
                 "El motor OCR local no está instalado en la API. Ejecuta `uv sync --extra ocr` en apps/api o configura GEMINI_API_KEY / OCR_MODE=fake."
             ) from exc
@@ -61,7 +61,7 @@ class FreeOcrProductExtractor:
             )
         self._pipeline = FreeOcrPipeline(
             barcode_reader=ZxingBarcodeReader(),
-            region_detector=YoloRegionDetector(self._detector_model_path),
+            region_detector=OnnxRegionDetector(self._detector_model_path),
             ocr_engine=ocr_engine,
             embedder=SigLip2OnnxEmbedder(self._embedder_model_path),
             vlm_client=vlm_client,
