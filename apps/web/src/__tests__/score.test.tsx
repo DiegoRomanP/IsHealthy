@@ -3,50 +3,87 @@ import { render } from '@testing-library/react';
 import { ScoreBadge } from '../components/ui/ScoreBadge';
 import { ScoreGauge } from '../components/ui/ScoreGauge';
 
-/**
- * Umbrales de score (docs + lib/score): verde ≥70, ámbar 40-69, rojo <40.
- * El color llega por clase CSS (`score-badge--ok|--warn|--bad`).
- */
-
-function badgeClass(score: number): string {
-  const { container } = render(<ScoreBadge score={score} />);
-  return container.querySelector('.score-badge')?.className ?? '';
+function renderBadge(score: number) {
+  return render(<ScoreBadge score={score} />);
 }
 
-function gaugeClass(score: number): string {
-  const { container } = render(<ScoreGauge score={score} />);
-  return container.querySelector('.score-gauge')?.className ?? '';
+function renderGauge(score: number, showScale?: boolean) {
+  return render(<ScoreGauge score={score} showScale={showScale} />);
 }
 
 describe('ScoreBadge', () => {
-  it('verde (score-badge--ok) para scores >= 70', () => {
-    expect(badgeClass(85)).toContain('score-badge--ok');
-    expect(badgeClass(70)).toContain('score-badge--ok');
+  it('verde (score-badge--ok), icono y veredicto Sano para scores >= 70', () => {
+    const view = renderBadge(85);
+    const badge = view.container.querySelector('.score-badge');
+    expect(badge?.className).toContain('score-badge--ok');
+    expect(badge?.textContent).toContain('85');
+    expect(badge?.textContent).toContain('Sano');
+    expect(badge?.querySelector('svg')).not.toBeNull();
+    expect(renderBadge(70).container.querySelector('.score-badge')?.className).toContain(
+      'score-badge--ok',
+    );
   });
 
-  it('ámbar (score-badge--warn) para scores 40-69', () => {
-    expect(badgeClass(55)).toContain('score-badge--warn');
-    expect(badgeClass(69)).toContain('score-badge--warn');
-    expect(badgeClass(40)).toContain('score-badge--warn');
+  it('ámbar (score-badge--warn), icono y veredicto Ocasional para scores 40-69', () => {
+    const view = renderBadge(69);
+    const badge = view.container.querySelector('.score-badge');
+    expect(badge?.className).toContain('score-badge--warn');
+    expect(badge?.textContent).toContain('69');
+    expect(badge?.textContent).toContain('Ocasional');
+    expect(badge?.querySelector('svg')).not.toBeNull();
+    expect(renderBadge(40).container.querySelector('.score-badge')?.className).toContain(
+      'score-badge--warn',
+    );
   });
 
-  it('rojo (score-badge--bad) para scores < 40', () => {
-    expect(badgeClass(39)).toContain('score-badge--bad');
-    expect(badgeClass(0)).toContain('score-badge--bad');
+  it('rojo (score-badge--bad), icono y veredicto Evitar para scores < 40', () => {
+    const view = renderBadge(39);
+    const badge = view.container.querySelector('.score-badge');
+    expect(badge?.className).toContain('score-badge--bad');
+    expect(badge?.textContent).toContain('39');
+    expect(badge?.textContent).toContain('Evitar');
+    expect(badge?.querySelector('svg')).not.toBeNull();
+    expect(renderBadge(0).container.querySelector('.score-badge')?.className).toContain(
+      'score-badge--bad',
+    );
   });
 });
 
 describe('ScoreGauge', () => {
-  it('mismo tono por clasificación que el badge', () => {
-    expect(gaugeClass(90)).toContain('score-gauge--ok');
-    expect(gaugeClass(50)).toContain('score-gauge--warn');
-    expect(gaugeClass(25)).toContain('score-gauge--bad');
+  it('muestra tono, icono SVG, veredicto y barra de 3 zonas con marcador', () => {
+    const view = renderGauge(69);
+    const gauge = view.container.querySelector('.score-gauge');
+    expect(gauge?.className).toContain('score-gauge--warn');
+    expect(gauge?.getAttribute('aria-label')).toBe('Score 69 de 100 — Ocasional');
+    expect(gauge?.querySelector('.score-gauge__verdict')?.textContent).toBe('Ocasional');
+    expect(gauge?.querySelector('.score-gauge__icon')).not.toBeNull();
+    const marker = gauge?.querySelector('.score-gauge__scale-marker') as HTMLElement | null;
+    expect(marker?.style.left).toBe('69%');
   });
 
-  it('aclampa el score fuera de rango antes de elegir el tono', () => {
-    const { container } = render(<ScoreGauge score={120} />);
-    const gauge = container.querySelector('.score-gauge');
+  it('permite ocultar la escala de 3 zonas cuando showScale es false', () => {
+    const view = renderGauge(82, false);
+    expect(view.container.querySelector('.score-gauge__scale')).toBeNull();
+  });
+
+  it('mismo tono por clasificación que el badge', () => {
+    expect(renderGauge(90).container.querySelector('.score-gauge')?.className).toContain(
+      'score-gauge--ok',
+    );
+    expect(renderGauge(50).container.querySelector('.score-gauge')?.className).toContain(
+      'score-gauge--warn',
+    );
+    expect(renderGauge(25).container.querySelector('.score-gauge')?.className).toContain(
+      'score-gauge--bad',
+    );
+  });
+
+  it('aclampa el score fuera de rango antes de elegir el tono y el veredicto', () => {
+    const view = renderGauge(120);
+    const gauge = view.container.querySelector('.score-gauge');
     expect(gauge?.className).toContain('score-gauge--ok');
-    expect(gauge?.getAttribute('aria-label')).toBe('Score 100 de 100');
+    expect(gauge?.getAttribute('aria-label')).toBe('Score 100 de 100 — Sano');
+    const marker = gauge?.querySelector('.score-gauge__scale-marker') as HTMLElement | null;
+    expect(marker?.style.left).toBe('100%');
   });
 });

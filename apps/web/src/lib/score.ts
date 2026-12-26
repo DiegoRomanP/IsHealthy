@@ -20,10 +20,20 @@ export function harmTone(harm: number): ScoreTone {
   return 'ok';
 }
 
+export const scoreToneLabels: Record<ScoreTone, string> = {
+  ok: 'Sano',
+  warn: 'Ocasional',
+  bad: 'Evitar',
+};
+
+export function scoreVerdictLabel(score: number): string {
+  return scoreToneLabels[scoreTone(score)];
+}
+
 export const classificationLabels: Record<Classification, string> = {
-  saludable: 'Saludable',
-  moderado: 'Moderado',
-  no_saludable: 'No saludable',
+  saludable: 'Sano',
+  moderado: 'Ocasional',
+  no_saludable: 'Evitar',
 };
 
 export const classificationTones: Record<Classification, ScoreTone> = {

@@ -13,7 +13,7 @@ import {
   VERIFICATION_TONES,
   novaTone,
 } from '../../lib/badges';
-import { Button, Card, ScoreGauge, Spinner } from '../../components/ui';
+import { Button, Card, ScoreGauge, ScoreIcon, Spinner } from '../../components/ui';
 import type { AnalysisResponse, PostType, ProductRef } from '../../services/schemas';
 import BarcodeScanner from './BarcodeScanner';
 import CameraCapture from './CameraCapture';
@@ -238,6 +238,7 @@ export default function AnalyzePage(): JSX.Element {
                 <span
                   className={`classification classification--${classificationTones[result.classification]}`}
                 >
+                  <ScoreIcon tone={classificationTones[result.classification]} size={15} />
                   {classificationLabels[result.classification]}
                 </span>
                 {result.nova_group != null ? (

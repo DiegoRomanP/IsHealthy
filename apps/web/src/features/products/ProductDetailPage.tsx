@@ -11,7 +11,7 @@ import {
 import { NUTRITION_ROWS } from '../../lib/nutrition';
 import { classificationLabels, classificationTones } from '../../lib/score';
 import { timeAgo } from '../../lib/format';
-import { Card, EmptyState, PageSpinner, ScoreGauge } from '../../components/ui';
+import { Card, EmptyState, PageSpinner, ScoreGauge, ScoreIcon } from '../../components/ui';
 import ClaimAlertsCard from '../analyze/ClaimAlertsCard';
 import AlternativesList from './AlternativesList';
 import VerificationPanel from './VerificationPanel';
@@ -74,6 +74,7 @@ function ProductDetail({ productId }: { productId: string }): JSX.Element {
                 <span
                   className={`classification classification--${classificationTones[product.classification]}`}
                 >
+                  <ScoreIcon tone={classificationTones[product.classification]} size={15} />
                   {classificationLabels[product.classification]}
                 </span>
               ) : null}
