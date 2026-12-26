@@ -236,8 +236,8 @@ export type LikeResponse = z.infer<typeof likeResponseSchema>;
 export const analysisResponseSchema = z.object({
   analysis: analysisSchema,
   cached: z.boolean(),
-  job_id: z.string().optional(),
-  status: analysisJobStatusSchema.optional(),
+  job_id: z.string().nullish(),
+  status: analysisJobStatusSchema.nullish(),
   candidates: z.array(visualCandidateSchema).optional(),
 });
 export type AnalysisResponse = z.infer<typeof analysisResponseSchema>;

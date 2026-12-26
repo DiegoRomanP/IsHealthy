@@ -272,4 +272,91 @@ describe('AnalyzePage', () => {
       expect(screen.getByText('OCR rápido')).not.toBeNull();
     });
   });
+
+  it('maneja job_id null y status null sin llamar a confirmVisualMatch', async () => {
+    const response: AnalysisResponse = {
+      analysis: {
+        fingerprint: 'sha256:nulljob',
+        product: { id: 'prod_null', name: 'Avena natural', brand: 'Campo' },
+        ingredients: [
+          { name: 'avena', matched: false, harm_score: null, category: null, description: null },
+        ],
+        nutrition,
+        score: 88,
+        classification: 'saludable',
+        warnings: [],
+        recognition_source: 'visual',
+        confidence: 0.85,
+        requires_confirmation: true,
+        disclaimer: DEFAULT_RECOGNITION_DISCLAIMER,
+      },
+      cached: false,
+      job_id: null,
+      status: null,
+      candidates: [
+        {
+          product_id: 'prod_null',
+          name: 'Avena natural',
+          brand: 'Campo',
+          score: 88,
+          classification: 'saludable',
+          similarity: 0.85,
+          image_id: null,
+        },
+      ],
+    };
+    analyzeImage.mockResolvedValue(response);
+
+    const { container } = renderAnalyze();
+    await analyzeFile(container);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Sí, es este producto' })).not.toBeNull();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sí, es este producto' }));
+    expect(confirmVisualMatch).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'No es este / Escanear ingredientes' }));
+    await waitFor(() => {
+      expect(analyzeImage).toHaveBeenCalledTimes(2);
+    });
+    expect(confirmVisualMatch).not.toHaveBeenCalled();
+    expect(analyzeImage).toHaveBeenLastCalledWith(expect.any(Blob), {
+      barcode: undefined,
+      forceOcr: true,
+    });
+  });
+
+  it('marca como confirmado automáticamente cuando requires_confirmation es false y status es null', async () => {
+    const response: AnalysisResponse = {
+      analysis: {
+        fingerprint: 'sha256:auto',
+        product: { id: 'prod_auto', name: 'Yogur griego', brand: null },
+        ingredients: [
+          { name: 'leche', matched: false, harm_score: null, category: null, description: null },
+        ],
+        nutrition,
+        score: 82,
+        classification: 'saludable',
+        warnings: [],
+        recognition_source: 'visual',
+        requires_confirmation: false,
+        disclaimer: DEFAULT_RECOGNITION_DISCLAIMER,
+      },
+      cached: true,
+      job_id: null,
+      status: null,
+    };
+    analyzeImage.mockResolvedValue(response);
+
+    const { container } = renderAnalyze();
+    await analyzeFile(container);
+
+    await waitFor(() => {
+      expect(screen.getByText('Yogur griego')).not.toBeNull();
+    });
+    expect(screen.queryByRole('button', { name: 'Sí, es este producto' })).toBeNull();
+    expect(confirmVisualMatch).not.toHaveBeenCalled();
+  });
 });

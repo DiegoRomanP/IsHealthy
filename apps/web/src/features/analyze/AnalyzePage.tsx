@@ -43,7 +43,10 @@ export default function AnalyzePage(): JSX.Element {
       }),
     onSuccess: (data) => {
       setActiveResponse(data);
-      setConfirmed(data.analysis.requires_confirmation === false && data.status === 'completed');
+      setConfirmed(
+        data.analysis.requires_confirmation === false &&
+          (data.status === 'completed' || data.status == null),
+      );
     },
   });
 
@@ -110,7 +113,7 @@ export default function AnalyzePage(): JSX.Element {
 
   function handleConfirmCandidate(productId: string): void {
     const jobId = activeResponse?.job_id;
-    if (jobId !== undefined) {
+    if (jobId != null && jobId !== '') {
       confirmMatch.mutate({ jobId, action: 'confirm', productId });
       return;
     }
@@ -119,7 +122,7 @@ export default function AnalyzePage(): JSX.Element {
 
   function handleForceOcr(): void {
     const jobId = activeResponse?.job_id;
-    if (jobId !== undefined) {
+    if (jobId != null && jobId !== '') {
       confirmMatch.mutate({ jobId, action: 'force_ocr' });
       return;
     }

@@ -224,6 +224,33 @@ describe('contratos v2 y compatibilidad hacia atrás', () => {
     expect(() => analysisSchema.parse({ ...analysis, nova_group: 5 })).toThrow();
   });
 
+  it('acepta job_id y status como null, omitidos o strings válidos en analysisResponseSchema', () => {
+    const withNulls = analysisResponseSchema.parse({
+      analysis,
+      cached: false,
+      job_id: null,
+      status: null,
+    });
+    expect(withNulls.job_id).toBeNull();
+    expect(withNulls.status).toBeNull();
+
+    const omitted = analysisResponseSchema.parse({
+      analysis,
+      cached: true,
+    });
+    expect(omitted.job_id).toBeUndefined();
+    expect(omitted.status).toBeUndefined();
+
+    const withValues = analysisResponseSchema.parse({
+      analysis,
+      cached: false,
+      job_id: 'job_42',
+      status: 'completed',
+    });
+    expect(withValues.job_id).toBe('job_42');
+    expect(withValues.status).toBe('completed');
+  });
+
   it('parsea productDetailSchema con metadata v2 opcional', () => {
     const parsed = productDetailSchema.parse({
       id: 'prod_1',
