@@ -62,14 +62,17 @@ IsFitNess/
 
    ```bash
    cd apps/api
-   uv sync
+   uv sync --extra ocr
    uv run alembic upgrade head
    uv run uvicorn isfitness.main:app --port 8000
    ```
 
    La API queda en `http://localhost:8000` (base `/api/v1`; health en
-   `GET /health`). Sin `GEMINI_API_KEY` el analizador usa un extractor
-   determinista local (modo dev, sin red).
+   `GET /health`). Con `OCR_MODE=free` (por defecto), el extra `ocr`
+   instala el motor local (`RapidOCR`/ONNX). Si no quieres instalar las
+   dependencias de OCR en desarrollo, ejecuta `uv sync` y configura
+   `OCR_MODE=fake` en `.env` (extractor sintético determinista, sin red) o
+   define `GEMINI_API_KEY`.
 
    Para ejecutar el worker OCR (`apps/ocr-worker`) con `uv`:
 
