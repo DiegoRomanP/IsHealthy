@@ -1,6 +1,6 @@
 # Plan de Corrección — Legibilidad Cross-Browser y Veredicto Visual del Score
 
-- **Estado:** `aprobado`
+- **Estado:** `terminado`
 - **Última actualización:** `2026-12-25`
 - **Rama prevista (Conventional Branch):** `fix/web-score-gauge-verdict-crossbrowser` (worktree aislado).
 

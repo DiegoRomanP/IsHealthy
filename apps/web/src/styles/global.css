@@ -546,12 +546,12 @@ h3 {
 
 .score-gauge__label {
   position: absolute;
-  inset: 18px;
+  inset: 22px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   text-align: center;
   pointer-events: none;
 }
@@ -571,12 +571,12 @@ h3 {
 }
 
 .score-gauge__number {
-  font-size: 2rem;
+  font-size: 1.85rem;
   line-height: 1;
 }
 
 .score-gauge__denominator {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   line-height: 1;
   color: var(--color-text-muted);
@@ -585,9 +585,9 @@ h3 {
 .score-gauge__verdict {
   display: inline-block;
   margin-top: 2px;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 700;
   line-height: 1.15;
   white-space: nowrap;

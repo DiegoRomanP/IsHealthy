@@ -1,7 +1,7 @@
 import { scoreTone, scoreToneLabels } from '../../lib/score';
 import { ScoreIcon } from './ScoreIcon';
 
-const RADIUS = 68;
+const RADIUS = 69;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 interface ScoreGaugeProps {
@@ -34,7 +34,7 @@ export function ScoreGauge({ score, showScale = true }: ScoreGaugeProps): JSX.El
             cy="80"
             r={RADIUS}
             fill="none"
-            strokeWidth="11"
+            strokeWidth="10"
           />
           <circle
             className="score-gauge__value"
@@ -42,7 +42,7 @@ export function ScoreGauge({ score, showScale = true }: ScoreGaugeProps): JSX.El
             cy="80"
             r={RADIUS}
             fill="none"
-            strokeWidth="11"
+            strokeWidth="10"
             strokeLinecap="round"
             strokeDasharray={CIRCUMFERENCE}
             strokeDashoffset={offset}

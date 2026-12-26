@@ -28,7 +28,7 @@ src/
 │   ├── post-detail/  # Detalle de post y lista/creación de comentarios
 │   ├── products/     # Búsqueda y ficha de detalle de productos
 │   └── profile/      # Perfil del usuario autenticado (web)
-├── components/ui/    # Primitivas compartidas (Button, Card, ScoreBadge, ScoreGauge, Spinner)
+├── components/ui/    # Primitivas compartidas (Button, Card, ScoreBadge, ScoreGauge, ScoreIcon, Spinner)
 ├── hooks/            # useAuth, useDebouncedValue
 ├── services/         # Cliente HTTP Bearer, validación Zod y backend mock
 └── lib/              # Compresión WebP, utilidades de score y formateo nutricional
@@ -47,7 +47,7 @@ src/
 1. El usuario elige foto desde galería/cámara o introduce/escanea el código de barras (`BarcodeScanner` con `BarcodeDetector` en web; `onBarcodeScanned` en `expo-camera` en móvil).
 2. El cliente comprime a **WebP** (máx. 1600 px, calidad 80, límite 8 MB) y envía `multipart/form-data` (`image`, `barcode?`, `force_ocr?`) a `POST /api/v1/analysis`.
 3. Ante coincidencias visuales o por código de barras, se muestra de forma obligatoria un **banner de advertencia de posible error** (`VisualMatchBanner` en web, `VisualDisclaimerBanner` en móvil) con nivel de confianza, selector de candidatos y acciones explícitas **"Sí, es este producto"** (`POST /analysis/jobs/{id}/confirm`) y **"No es este / Escanear ingredientes"** (`force_ocr: true`).
-4. Muestra `ScoreGauge` (0–100), clasificación, badge **NOVA 1–4**, estado de verificación comunitaria, `ClaimAlertsCard` (contradicciones entre promesas frontales e ingredientes), lista completa de ingredientes (vigilados y no vigilados), nutrición por porción y `warnings[]`, con acción directa **"Publicar alerta al feed"** que preselecciona `post_type` (`misleading_claim` / `warning` / `discovery`).
+4. Muestra `ScoreGauge` (0–100) con icono SVG (`ScoreIcon`), veredicto conciso (`Sano` ≥70, `Ocasional` 40–69, `Evitar` <40) y barra de escala de 3 zonas, clasificación con icono, badge **NOVA 1–4**, estado de verificación comunitaria, `ClaimAlertsCard` (contradicciones entre promesas frontales e ingredientes), lista completa de ingredientes (vigilados y no vigilados), nutrición por porción y `warnings[]`, con acción directa **"Publicar alerta al feed"** que preselecciona `post_type` (`misleading_claim` / `warning` / `discovery`).
 
 ### Red Social de Alertas, Verificación y Alternativas
 - **Feed (`FeedFilters` / chips móviles):** filtrado por `post_type` (`Todas`, `Alertas`, `Engañosos`, `Alternativas`, `Reseñas`), badge de tipo en `PostCard` y tarjeta embebida de alternativa más saludable (`alternative_product`).
