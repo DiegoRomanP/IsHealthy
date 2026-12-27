@@ -1,24 +1,25 @@
 import type { ReactNode } from 'react';
+import { Icon, type IconName } from './Icon';
 
 interface EmptyStateProps {
+  icon?: IconName;
   emoji?: string;
   title: string;
   description?: string;
-  /** Acción opcional (p. ej. botón de reintento). */
   action?: ReactNode;
 }
 
-/** Estado vacío / sin resultados, con emoji, texto y acción opcional. */
 export function EmptyState({
-  emoji = '🥗',
+  icon = 'sparkles',
+  emoji,
   title,
   description,
   action,
 }: EmptyStateProps): JSX.Element {
   return (
     <div className="empty-state">
-      <span className="empty-state__emoji" aria-hidden="true">
-        {emoji}
+      <span className="empty-state__icon" aria-hidden="true">
+        {emoji !== undefined && icon === undefined ? emoji : <Icon name={icon} size={28} />}
       </span>
       <h3 className="empty-state__title">{title}</h3>
       {description !== undefined ? <p className="empty-state__description">{description}</p> : null}
