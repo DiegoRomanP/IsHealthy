@@ -28,6 +28,20 @@ const KIND_LABELS: Record<IngredientKind, string> = {
   riesgoso: 'Riesgoso',
 };
 
+const SOURCE_LABELS: Record<string, string> = {
+  curated_oms_fao: 'OMS / FAO',
+  curated_efsa_codex: 'EFSA / Codex',
+  local_kb: 'Base nutricional',
+};
+
+function formatSource(source: string): string {
+  const mapped = SOURCE_LABELS[source];
+  if (mapped) return mapped;
+  return source
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
 function ingredientTone(item: IngredientExplanation): 'ok' | 'warn' | 'bad' {
   if (item.is_nutritious === true) return 'ok';
   if (
@@ -142,7 +156,9 @@ export function IngredientExplanationPanel({
                       <span className={`meta-pill meta-pill--${tone}`}>
                         {KIND_LABELS[item.kind]}
                       </span>
-                      <span className="explanation-ingredient__source">{item.source}</span>
+                      <span className="explanation-ingredient__source">
+                        {formatSource(item.source)}
+                      </span>
                       <Icon name="chevron-down" size={16} className="explanation-ingredient__chevron" />
                     </span>
                   </summary>

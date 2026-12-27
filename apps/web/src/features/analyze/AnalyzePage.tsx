@@ -199,6 +199,8 @@ export default function AnalyzePage(): JSX.Element {
   });
 
   const watchedCount = result?.ingredients.filter((ingredient) => ingredient.matched).length ?? 0;
+  const hasBarcode = barcode.trim().length >= 8;
+  const canAnalyze = image !== null || hasBarcode;
   const visibleIngredients =
     result === undefined
       ? []
@@ -250,12 +252,6 @@ export default function AnalyzePage(): JSX.Element {
               <img src={previewUrl} alt="Foto seleccionada para analizar" />
             </div>
           ) : null}
-          {previewUrl === null ? (
-            <p className="muted">
-              JPG, PNG o WebP. En móvil, &quot;Subir foto&quot; abre la cámara; en desktop usa
-              &quot;Usar cámara&quot;.
-            </p>
-          ) : null}
           {analysis.isPending ? (
             <div className="analyze-loading">
               <Spinner size="lg" />
@@ -267,17 +263,21 @@ export default function AnalyzePage(): JSX.Element {
               {errorMessage(analysis.error)}
             </p>
           ) : null}
-          {previewUrl !== null && !analysis.isPending ? (
+          {canAnalyze && !analysis.isPending ? (
             <div className="analyze-actions">
               <Button
                 variant="primary"
-                onClick={() => image !== null && analysis.mutate({ blob: image, code: barcode })}
+                onClick={() =>
+                  analysis.mutate({ blob: image ?? new Blob(), code: barcode })
+                }
               >
                 Analizar
               </Button>
-              <Button variant="ghost" onClick={handleReset}>
-                Quitar foto
-              </Button>
+              {previewUrl !== null ? (
+                <Button variant="ghost" onClick={handleReset}>
+                  Quitar foto
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </Card>
@@ -421,7 +421,29 @@ export default function AnalyzePage(): JSX.Element {
             )}
           </section>
 
-          <IngredientExplanationPanel explanation={explanationQuery.data} />
+          {explanationQuery.isLoading ? (
+            <div
+              className="explanation-skeleton"
+              aria-busy="true"
+              aria-label="Cargando explicación de ingredientes"
+            >
+              <div className="explanation-skeleton__bar explanation-skeleton__bar--title" />
+              <div className="explanation-skeleton__bar" />
+              <div className="explanation-skeleton__bar explanation-skeleton__bar--short" />
+            </div>
+          ) : explanationQuery.isError ? (
+            <div className="explanation-error" role="alert">
+              <span>No se pudo cargar la explicación de ingredientes.</span>
+              <Button
+                variant="secondary"
+                onClick={() => void explanationQuery.refetch()}
+              >
+                Reintentar
+              </Button>
+            </div>
+          ) : (
+            <IngredientExplanationPanel explanation={explanationQuery.data} />
+          )}
 
           <section className="analyze-section" aria-label="Información nutricional">
             <h3>

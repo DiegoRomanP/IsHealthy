@@ -11,7 +11,15 @@ import {
 import { NUTRITION_ROWS } from '../../lib/nutrition';
 import { classificationLabels, classificationTones } from '../../lib/score';
 import { timeAgo } from '../../lib/format';
-import { Card, DetailSkeleton, EmptyState, Icon, ScoreGauge, ScoreIcon } from '../../components/ui';
+import {
+  Button,
+  Card,
+  DetailSkeleton,
+  EmptyState,
+  Icon,
+  ScoreGauge,
+  ScoreIcon,
+} from '../../components/ui';
 import ClaimAlertsCard from '../analyze/ClaimAlertsCard';
 import IngredientExplanationPanel from '../analyze/IngredientExplanationPanel';
 import AlternativesList from './AlternativesList';
@@ -114,7 +122,29 @@ function ProductDetail({ productId }: { productId: string }): JSX.Element {
 
         <ClaimAlertsCard alerts={product.claim_alerts} />
 
-        <IngredientExplanationPanel explanation={explanationQuery.data} />
+        {explanationQuery.isLoading ? (
+          <div
+            className="explanation-skeleton"
+            aria-busy="true"
+            aria-label="Cargando explicación de ingredientes"
+          >
+            <div className="explanation-skeleton__bar explanation-skeleton__bar--title" />
+            <div className="explanation-skeleton__bar" />
+            <div className="explanation-skeleton__bar explanation-skeleton__bar--short" />
+          </div>
+        ) : explanationQuery.isError ? (
+          <div className="explanation-error" role="alert">
+            <span>No se pudo cargar la explicación de ingredientes.</span>
+            <Button
+              variant="secondary"
+              onClick={() => void explanationQuery.refetch()}
+            >
+              Reintentar
+            </Button>
+          </div>
+        ) : (
+          <IngredientExplanationPanel explanation={explanationQuery.data} />
+        )}
 
         <section className="analyze-section" aria-label="Información nutricional">
           <h3>

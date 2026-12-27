@@ -83,6 +83,12 @@ export default function ProductsPage(): JSX.Element {
         />
       ) : (
         <>
+          {debouncedQuery !== '' ? (
+            <p className="muted" aria-live="polite">
+              {products.length} {products.length === 1 ? 'resultado' : 'resultados'} para “
+              {debouncedQuery}”
+            </p>
+          ) : null}
           <div className="product-list">
             {products.map((product) => (
               <Link key={product.id} to={`/products/${product.id}`} className="card product-row">

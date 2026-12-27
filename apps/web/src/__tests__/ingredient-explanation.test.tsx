@@ -92,7 +92,7 @@ describe('IngredientExplanationPanel', () => {
     expect(
       screen.getByText('Colorante artificial amarillo empleado con fines estéticos.'),
     ).toBeTruthy();
-    expect(screen.getByText('curated_efsa_codex')).toBeTruthy();
+    expect(screen.getByText('EFSA / Codex')).toBeTruthy();
     expect(screen.getByText('Sin aporte nutricional.')).toBeTruthy();
   });
 });
