@@ -33,13 +33,17 @@ export default function VerificationPanel({
     user_verdict: null,
   });
 
+  const [hasVoted, setHasVoted] = useState(false);
+
   useEffect(() => {
+    setHasVoted(false);
     setSummary((prev) => ({ ...prev, status: initialStatus }));
   }, [initialStatus, productId]);
 
   const verify = useMutation({
     mutationFn: (verdict: VerificationVerdict) => api.verifyProduct(productId, { verdict }),
     onSuccess: (data) => {
+      setHasVoted(true);
       setSummary(data);
       void queryClient.invalidateQueries({ queryKey: ['product', productId] });
     },
@@ -53,11 +57,13 @@ export default function VerificationPanel({
           {VERIFICATION_LABELS[summary.status]}
         </span>
       </div>
-      <p className="muted verification-panel__counts">
-        {summary.confirms_count}{' '}
-        {summary.confirms_count === 1 ? 'confirmación' : 'confirmaciones'} ·{' '}
-        {summary.disputes_count} {summary.disputes_count === 1 ? 'reporte' : 'reportes'}
-      </p>
+      {hasVoted ? (
+        <p className="muted verification-panel__counts">
+          {summary.confirms_count}{' '}
+          {summary.confirms_count === 1 ? 'confirmación' : 'confirmaciones'} ·{' '}
+          {summary.disputes_count} {summary.disputes_count === 1 ? 'reporte' : 'reportes'}
+        </p>
+      ) : null}
       <div className="verification-actions" role="group" aria-label="Emitir voto de verificación">
         {VERDICT_OPTIONS.map((verdict) => {
           const active = summary.user_verdict === verdict;

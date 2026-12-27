@@ -393,6 +393,79 @@ function productRef(detail: ProductDetail): ProductRef {
   };
 }
 
+function fallbackIngredientsForProduct(product: SeedProduct): Analysis['ingredients'] {
+  if (product.id === products[1].id) {
+    return [
+      {
+        name: 'arroz integral orgánico',
+        matched: false,
+        harm_score: null,
+        category: null,
+        description: null,
+      },
+    ];
+  }
+  if (product.id === products[5].id) {
+    return [
+      {
+        name: 'hojuelas de avena integral',
+        matched: false,
+        harm_score: null,
+        category: null,
+        description: null,
+      },
+      {
+        name: 'miel de abeja',
+        matched: true,
+        harm_score: 45,
+        category: 'moderado',
+        description: 'Endulzante natural que sigue aportando azúcares libres.',
+      },
+      {
+        name: 'aceite de palma',
+        matched: true,
+        harm_score: 60,
+        category: 'moderado',
+        description: 'Fuente de grasas saturadas.',
+      },
+    ];
+  }
+  if (product.id === products[6].id) {
+    return [
+      {
+        name: 'concentrado de proteína de suero de leche',
+        matched: false,
+        harm_score: null,
+        category: null,
+        description: null,
+      },
+      {
+        name: 'extracto natural de vainilla',
+        matched: false,
+        harm_score: null,
+        category: null,
+        description: null,
+      },
+      {
+        name: 'lecitina de soya',
+        matched: false,
+        harm_score: null,
+        category: null,
+        description: null,
+      },
+    ];
+  }
+  return [
+    {
+      name: product.name.toLowerCase(),
+      matched: false,
+      harm_score: null,
+      category: null,
+      description: null,
+    },
+  ];
+}
+
 function buildAnalysisForProduct(
   product: SeedProduct,
   overrides: Partial<Analysis> = {},
@@ -404,15 +477,7 @@ function buildAnalysisForProduct(
   return {
     fingerprint: product.fingerprint,
     product: { id: product.id, name: product.name, brand: product.brand },
-    ingredients: [
-      {
-        name: 'arroz integral orgánico',
-        matched: false,
-        harm_score: null,
-        category: null,
-        description: null,
-      },
-    ],
+    ingredients: fallbackIngredientsForProduct(product),
     nutrition: product.nutrition,
     score: product.score,
     classification: product.classification,
@@ -1456,6 +1521,25 @@ function buildMockExplanation(
         allergens: [],
         allergy_precautions: [],
         health_effects: 'El exceso de sodio favorece la elevación de la presión arterial.',
+        source: 'curated_oms_fao',
+        known: true,
+      };
+    }
+    if (lower.includes('arroz blanco') || lower.includes('pulido')) {
+      negativeFactors.push(
+        `Contiene ${rawName}, un grano refinado de índice glucémico elevado.`,
+      );
+      return {
+        raw_name: rawName,
+        canonical_name: 'arroz blanco pulido',
+        kind: 'ingrediente_culinario',
+        is_nutritious: false,
+        nutritional_value: 'Aporta carbohidratos simples con poca fibra tras el refinado.',
+        why_explanation:
+          'Grano refinado sin salvado ni germen; eleva la glucemia más rápido que el grano entero.',
+        allergens: [],
+        allergy_precautions: [],
+        health_effects: 'Su consumo frecuente debe moderarse frente a opciones integrales.',
         source: 'curated_oms_fao',
         known: true,
       };
