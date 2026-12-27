@@ -1,0 +1,8 @@
+[project]
+name = "isfitness-media-processor"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "boto3>=1.35.0",
+    "pillow>=11.0.0",
+]

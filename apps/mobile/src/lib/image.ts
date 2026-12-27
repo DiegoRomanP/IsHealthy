@@ -1,27 +1,32 @@
 import * as ImageManipulator from 'expo-image-manipulator';
 import type { ImageInput } from '../services/backend';
 
-const MAX_SIDE = 1600;
-const QUALITY = 0.8;
+const MAX_SIDE = 1400;
+const QUALITY = 0.78;
+const SLOW_MAX_SIDE = 1024;
+const SLOW_QUALITY = 0.65;
 
-/**
- * Compresión pre-upload (espejo móvil de apps/web/src/lib/image.ts):
- * expo-image-manipulator → WebP, lado mayor ≤ MAX_SIDE px, calidad 0.8.
- * Sin esto, fotos reales de cámara (>8 MB / HEIC) rebotan con 413/415.
- */
-export async function compressToWebP(image: ImageInput): Promise<ImageInput> {
+export interface CompressionOptions {
+  slowNetwork?: boolean;
+}
+
+export async function compressForNetwork(
+  image: ImageInput,
+  options: CompressionOptions = {},
+): Promise<ImageInput> {
+  const maxSide = options.slowNetwork ? SLOW_MAX_SIDE : MAX_SIDE;
+  const quality = options.slowNetwork ? SLOW_QUALITY : QUALITY;
   const actions: ImageManipulator.Action[] = [];
   const longest = Math.max(image.width ?? 0, image.height ?? 0);
-  if (longest > MAX_SIDE) {
-    // resize con un solo eje preserva el aspecto ratio (API del módulo).
+  if (longest > maxSide) {
     actions.push(
       (image.width ?? 0) >= (image.height ?? 0)
-        ? { resize: { width: MAX_SIDE } }
-        : { resize: { height: MAX_SIDE } },
+        ? { resize: { width: maxSide } }
+        : { resize: { height: maxSide } },
     );
   }
   const result = await ImageManipulator.manipulateAsync(image.uri, actions, {
-    compress: QUALITY,
+    compress: quality,
     format: ImageManipulator.SaveFormat.WEBP,
   });
   return {
@@ -31,6 +36,10 @@ export async function compressToWebP(image: ImageInput): Promise<ImageInput> {
     width: result.width,
     height: result.height,
   };
+}
+
+export async function compressToWebP(image: ImageInput): Promise<ImageInput> {
+  return compressForNetwork(image);
 }
 
 function toWebpName(name: string | undefined): string {
