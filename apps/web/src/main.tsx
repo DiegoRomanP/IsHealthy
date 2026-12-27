@@ -7,6 +7,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider } from './hooks/useAuth';
 import { ApiError } from './services/backend';
 import './styles/global.css';
+import './styles/motion.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {
