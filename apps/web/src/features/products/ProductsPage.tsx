@@ -5,9 +5,8 @@ import { api } from '../../services/api';
 import { errorMessage } from '../../services/backend';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useInView } from '../../hooks/useInView';
-import { Button, EmptyState, Input, PageSpinner, ScoreBadge, Spinner } from '../../components/ui';
+import { Button, EmptyState, Icon, Input, ProductRowSkeleton, ScoreBadge, Spinner } from '../../components/ui';
 
-/** Búsqueda de productos (GET /products?q=) con debounce y paginación por cursor. */
 export default function ProductsPage(): JSX.Element {
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query.trim(), 300);
@@ -39,7 +38,7 @@ export default function ProductsPage(): JSX.Element {
         <h1 className="page-title">Productos</h1>
         <p className="page-subtitle">Busca por nombre o marca y revisa el score de cada producto.</p>
       </div>
-      <div className="search-bar">
+      <div className="search-bar products-search">
         <Input
           label="Buscar producto"
           type="search"
@@ -47,19 +46,34 @@ export default function ProductsPage(): JSX.Element {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
+        {query !== '' ? (
+          <button
+            type="button"
+            className="products-search__clear"
+            aria-label="Limpiar búsqueda"
+            onClick={() => setQuery('')}
+          >
+            <Icon name="x" size={18} />
+          </button>
+        ) : null}
       </div>
       {productsQuery.isPending ? (
-        <PageSpinner label="Buscando productos…" />
+        <div className="product-list" aria-busy="true" aria-label="Buscando productos…">
+          <ProductRowSkeleton />
+          <ProductRowSkeleton />
+          <ProductRowSkeleton />
+          <ProductRowSkeleton />
+        </div>
       ) : productsQuery.isError ? (
         <EmptyState
-          emoji="⚠️"
+          icon="alert-triangle"
           title="No se pudieron cargar los productos"
           description={errorMessage(productsQuery.error)}
           action={<Button onClick={() => void productsQuery.refetch()}>Reintentar</Button>}
         />
       ) : products.length === 0 ? (
         <EmptyState
-          emoji="🔍"
+          icon="search"
           title="Sin resultados"
           description={
             debouncedQuery === ''

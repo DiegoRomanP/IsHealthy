@@ -19,12 +19,14 @@ import {
   confirmVisualMatchRequestSchema,
   createCommentRequestSchema,
   createPostRequestSchema,
+  explainIngredientsRequestSchema,
   feedResponseSchema,
   imageUploadResponseSchema,
   likeResponseSchema,
   loginRequestSchema,
   meResponseSchema,
   postResponseSchema,
+  productExplanationSchema,
   productResponseSchema,
   productsResponseSchema,
   registerRequestSchema,
@@ -247,6 +249,20 @@ const httpBackend: ApiBackend = {
       `/products/${encodeURIComponent(productId)}/alternatives${suffix}`,
       alternativesResponseSchema,
     );
+  },
+
+  async getProductExplanation(productId: string) {
+    return request(
+      `/products/${encodeURIComponent(productId)}/explanation`,
+      productExplanationSchema,
+    );
+  },
+
+  async explainIngredients(input) {
+    return request('/ingredients/explain', productExplanationSchema, {
+      method: 'POST',
+      body: explainIngredientsRequestSchema.parse(input),
+    });
   },
 };
 

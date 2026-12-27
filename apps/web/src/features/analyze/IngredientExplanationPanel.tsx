@@ -1,9 +1,10 @@
+import { Icon } from '../../components/ui';
 import type {
   IngredientExplanation,
   IngredientKind,
   NutritiousVerdict,
   ProductExplanation,
-} from '../../../../../packages/shared/src/explanation';
+} from '../../services/schemas';
 
 interface IngredientExplanationPanelProps {
   explanation?: ProductExplanation | null;
@@ -70,7 +71,10 @@ export function IngredientExplanationPanel({
           aria-label="Cuidados por alergias"
         >
           <div className="allergy-precautions-banner__header">
-            <h4>Cuidados por alergias</h4>
+            <div className="allergy-precautions-banner__title">
+              <Icon name="shield-alert" size={18} />
+              <h4>Cuidados por alergias</h4>
+            </div>
             <span className="meta-pill meta-pill--bad">
               {explanation.allergen_alerts.length}{' '}
               {explanation.allergen_alerts.length === 1 ? 'alérgeno' : 'alérgenos'}
@@ -139,6 +143,7 @@ export function IngredientExplanationPanel({
                         {KIND_LABELS[item.kind]}
                       </span>
                       <span className="explanation-ingredient__source">{item.source}</span>
+                      <Icon name="chevron-down" size={16} className="explanation-ingredient__chevron" />
                     </span>
                   </summary>
                   <div className="explanation-ingredient__body">
