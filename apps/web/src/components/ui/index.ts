@@ -9,4 +9,4 @@ export { EmptyState } from './EmptyState';
 export { Avatar } from './Avatar';
 export { Icon, type IconName } from './Icon';
 export { ConfirmDialog } from './ConfirmDialog';
-export { PostCardSkeleton, ProductRowSkeleton, DetailSkeleton } from './Skeleton';
+export { PostCardSkeleton, ProductRowSkeleton, DetailSkeleton, CommentListSkeleton } from './Skeleton';

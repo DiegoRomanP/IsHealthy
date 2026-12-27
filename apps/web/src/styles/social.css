@@ -294,9 +294,9 @@
   padding: 0.65rem 0.9rem;
   margin: 0 0 1rem;
   border-radius: var(--radius-sm, 8px);
-  border: 1px solid var(--color-ok-text, #166534);
-  background: var(--color-ok-soft, #e7f6ec);
-  color: var(--color-ok-text, #166534);
+  border: 1px solid var(--color-ok-text);
+  background: var(--color-ok-soft);
+  color: var(--color-ok-text);
   font-size: 0.9rem;
   font-weight: 500;
 }

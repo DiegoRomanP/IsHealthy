@@ -10,11 +10,11 @@ import { timeAgo } from '../../lib/format';
 import {
   Avatar,
   Button,
+  CommentListSkeleton,
   ConfirmDialog,
   DetailSkeleton,
   EmptyState,
   Icon,
-  PageSpinner,
   Spinner,
   Textarea,
 } from '../../components/ui';
@@ -135,7 +135,7 @@ function PostDetail({ postId }: { postId: string }): JSX.Element {
           </p>
         ) : null}
         {commentsQuery.isPending ? (
-          <PageSpinner label="Cargando comentarios…" />
+          <CommentListSkeleton />
         ) : comments.length === 0 ? (
           commentsQuery.isError ? (
             <EmptyState

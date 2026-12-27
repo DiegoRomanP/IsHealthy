@@ -11,17 +11,25 @@
   --color-border: #dde3ea;
   --color-primary: #16a34a;
   --color-primary-strong: #12803c;
+  --color-on-primary: #ffffff;
   --color-ok: #16a34a;
   --color-ok-soft: #e7f6ec;
+  --color-ok-tint: #f0fdf4;
+  --color-ok-border: #86efac;
   --color-ok-text: #166534;
+  --color-ok-strong-text: #14532d;
   --color-info-soft: #e0f2fe;
   --color-info-text: #075985;
   --color-warn: #d97706;
   --color-warn-soft: #fef3c7;
+  --color-warn-border: #fde68a;
   --color-warn-text: #92400e;
   --color-bad: #dc2626;
   --color-bad-soft: #fee2e2;
+  --color-bad-tint: #fef2f2;
+  --color-bad-border: #fca5a5;
   --color-bad-text: #991b1b;
+  --color-bad-strong-text: #7f1d1d;
   --color-like: #e0245e;
   --radius: 12px;
   --radius-sm: 8px;
@@ -336,7 +344,7 @@ h3 {
 
 .feed-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 

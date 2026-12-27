@@ -50,3 +50,22 @@ export function DetailSkeleton(): JSX.Element {
     </div>
   );
 }
+
+export function CommentListSkeleton(): JSX.Element {
+  return (
+    <div className="skeleton-detail" role="status" aria-busy="true" aria-label="Cargando comentarios">
+      <div className="skeleton-row-card">
+        <div className="skeleton-stack">
+          <div className="skeleton skeleton--line skeleton--w35" />
+          <div className="skeleton skeleton--line skeleton--w75" />
+        </div>
+      </div>
+      <div className="skeleton-row-card">
+        <div className="skeleton-stack">
+          <div className="skeleton skeleton--line skeleton--w25" />
+          <div className="skeleton skeleton--line skeleton--w60" />
+        </div>
+      </div>
+    </div>
+  );
+}

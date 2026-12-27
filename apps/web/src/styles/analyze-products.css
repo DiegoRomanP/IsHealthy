@@ -69,7 +69,7 @@
 .ingredient-filter__btn.is-active {
   border-color: var(--color-primary-strong);
   background: var(--color-primary-strong);
-  color: #ffffff;
+  color: var(--color-on-primary);
 }
 
 .products-search {
@@ -143,10 +143,10 @@
   flex-direction: column;
   gap: 0.75rem;
   padding: 1rem;
-  border: 1px solid #fca5a5;
+  border: 1px solid var(--color-bad-border);
   border-radius: 0.75rem;
-  background: #fef2f2;
-  color: #7f1d1d;
+  background: var(--color-bad-tint);
+  color: var(--color-bad-strong-text);
 }
 
 .allergy-precautions-banner__header {
@@ -216,15 +216,15 @@
 }
 
 .explanation-factors__group--ok {
-  border-color: #86efac;
-  background: #f0fdf4;
-  color: #14532d;
+  border-color: var(--color-ok-border);
+  background: var(--color-ok-tint);
+  color: var(--color-ok-strong-text);
 }
 
 .explanation-factors__group--bad {
-  border-color: #fca5a5;
-  background: #fef2f2;
-  color: #7f1d1d;
+  border-color: var(--color-bad-border);
+  background: var(--color-bad-tint);
+  color: var(--color-bad-strong-text);
 }
 
 .explanation-ingredients {
@@ -252,15 +252,15 @@
 }
 
 .explanation-ingredient--ok {
-  border-color: #bbf7d0;
+  border-color: var(--color-ok-border);
 }
 
 .explanation-ingredient--warn {
-  border-color: #fde68a;
+  border-color: var(--color-warn-border);
 }
 
 .explanation-ingredient--bad {
-  border-color: #fecaca;
+  border-color: var(--color-bad-border);
 }
 
 .explanation-ingredient__summary {
