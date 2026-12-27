@@ -12,15 +12,22 @@ from __future__ import annotations
 import hashlib
 
 from fastapi import APIRouter, Depends, File, Request, Response, UploadFile, status
+from isfitness.application.errors import BusinessValidationError
 from isfitness.application.use_cases.get_image import GetImage
 from isfitness.application.use_cases.upload_image import UploadImage
+from isfitness.domain.ports.storage import PostImageStorage
 from isfitness.presentation.dependencies import (
     get_get_image,
+    get_post_image_storage,
     get_token_user_id,
     get_upload_image,
 )
 from isfitness.presentation.image_upload import read_validated_image
-from isfitness.presentation.schemas.images import ImageUploadResponse
+from isfitness.presentation.schemas.images import (
+    ImageUploadResponse,
+    PresignImageRequest,
+    PresignImageResponse,
+)
 
 router = APIRouter(prefix="/images", tags=["images"])
 
@@ -38,6 +45,31 @@ def _etag_matches(if_none_match: str, etag: str) -> bool:
         if candidate == etag:
             return True
     return False
+
+
+@router.post("/presign", response_model=PresignImageResponse, status_code=status.HTTP_201_CREATED)
+async def presign_image(
+    payload: PresignImageRequest,
+    user_id: str = Depends(get_token_user_id),
+    storage: PostImageStorage = Depends(get_post_image_storage),
+) -> PresignImageResponse:
+    create_presigned = getattr(storage, "create_presigned_upload", None)
+    if not callable(create_presigned):
+        raise BusinessValidationError(
+            "La subida directa por URL firmada no está habilitada en este entorno."
+        )
+    presigned = await create_presigned(
+        user_id=user_id,
+        content_type=payload.content_type,
+        size_bytes=payload.size_bytes,
+    )
+    return PresignImageResponse(
+        image_id=presigned.image_id,
+        upload_url=presigned.upload_url,
+        expires_in=presigned.expires_in,
+        public_url=presigned.public_url,
+        thumb_url=presigned.thumb_url,
+    )
 
 
 @router.post("", response_model=ImageUploadResponse, status_code=status.HTTP_201_CREATED)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Header, status
 
 from isfitness.application.use_cases.create_post import CreatePost
 from isfitness.application.use_cases.delete_post import DeletePost
@@ -24,6 +24,7 @@ async def create_post(
     payload: CreatePostRequest,
     current_user: UserRef = Depends(get_current_user),
     create_post: CreatePost = Depends(get_create_post),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> PostResponse:
     dto = await create_post.execute(
         current_user,
@@ -32,6 +33,7 @@ async def create_post(
         product_id=payload.product_id,
         post_type=payload.post_type,
         alternative_product_id=payload.alternative_product_id,
+        idempotency_key=idempotency_key,
     )
     return PostResponse(post=post_to_schema(dto))
 

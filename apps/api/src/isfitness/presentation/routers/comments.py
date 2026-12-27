@@ -1,7 +1,7 @@
 """Router comments: GET/POST /posts/{id}/comments (cursor pagination)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, Query, status
 
 from isfitness.application.use_cases.create_comment import CreateComment
 from isfitness.application.use_cases.list_comments import ListComments
@@ -49,8 +49,12 @@ async def create_comment(
     payload: CreateCommentRequest,
     current_user: UserRef = Depends(get_current_user),
     create_comment_use_case: CreateComment = Depends(get_create_comment),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> CommentResponse:
     dto = await create_comment_use_case.execute(
-        actor=current_user, post_id=post_id, content=payload.content
+        actor=current_user,
+        post_id=post_id,
+        content=payload.content,
+        idempotency_key=idempotency_key,
     )
     return CommentResponse(comment=comment_to_schema(dto))

@@ -15,3 +15,5 @@ class Post:
     created_at: datetime
     post_type: str = "discovery"
     alternative_product_id: str | None = None
+    likes_count: int = 0
+    comments_count: int = 0

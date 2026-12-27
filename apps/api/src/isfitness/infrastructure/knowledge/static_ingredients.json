@@ -1,0 +1,1551 @@
+[
+  {
+    "id": "ing_110",
+    "name": "aceite de coco refinado",
+    "aliases": [
+      "refined coconut oil",
+      "aceite de coco hidrogenado"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Grasa refinada muy alta en acidos grasos saturados.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_125",
+    "name": "aceite de oliva extra virgen",
+    "aliases": [
+      "extra virgin olive oil",
+      "aove"
+    ],
+    "category": "nutriente",
+    "harm_score": 0,
+    "description": "Grasa culinaria monoinsaturada con polifenoles.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_08",
+    "name": "aceite de palma",
+    "aliases": [
+      "palm oil",
+      "oleo de palma"
+    ],
+    "category": "riesgoso",
+    "harm_score": 55,
+    "description": "Alto aporte de grasas saturadas (doble vía con §2, se documenta)",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_109",
+    "name": "aceite de palmiste",
+    "aliases": [
+      "palm kernel oil",
+      "aceite de semilla de palma"
+    ],
+    "category": "riesgoso",
+    "harm_score": 55,
+    "description": "Grasa tropical altamente saturada habitual en ultraprocesados.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_111",
+    "name": "aceite interesterificado",
+    "aliases": [
+      "grasa interesterificada",
+      "interesterified fat"
+    ],
+    "category": "aditivo",
+    "harm_score": 55,
+    "description": "Grasa modificada industrialmente como sustituto de grasas trans.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_02",
+    "name": "aceite parcialmente hidrogenado",
+    "aliases": [
+      "aceite hidrogenado",
+      "shortening"
+    ],
+    "category": "riesgoso",
+    "harm_score": 90,
+    "description": "Fuente de grasas trans industriales (OMS)",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_82",
+    "name": "acesulfamo k",
+    "aliases": [
+      "e950",
+      "acesulfame k",
+      "acesulfamo de potasio"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Edulcorante intenso sintetico; OMS recomienda evitar uso habitual para control de peso.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_56",
+    "name": "acido ascorbico",
+    "aliases": [
+      "e300",
+      "vitamina c",
+      "ascorbic acid"
+    ],
+    "category": "nutriente",
+    "harm_score": 0,
+    "description": "Antioxidante y nutriente esencial inocuo en cantidades alimentarias.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_36",
+    "name": "acido benzoico",
+    "aliases": [
+      "e210",
+      "benzoic acid"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Conservante que puede formar benceno en presencia de acido ascorbico.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_55",
+    "name": "acido citrico",
+    "aliases": [
+      "e330",
+      "citric acid"
+    ],
+    "category": "aditivo",
+    "harm_score": 10,
+    "description": "Acidulante comun de riesgo muy bajo.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_51",
+    "name": "acido fosforico",
+    "aliases": [
+      "e338",
+      "phosphoric acid"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Acidulante asociado a mayor carga de fosforo y riesgo de desmineralizacion osea.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_35",
+    "name": "acido sorbico",
+    "aliases": [
+      "e200",
+      "sorbic acid"
+    ],
+    "category": "aditivo",
+    "harm_score": 25,
+    "description": "Conservante antifungico de baja toxicidad dentro del limite diario.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_87",
+    "name": "advantamo",
+    "aliases": [
+      "e969",
+      "advantame"
+    ],
+    "category": "aditivo",
+    "harm_score": 35,
+    "description": "Edulcorante intenso sintetico de uso reciente.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_76",
+    "name": "alginato de sodio",
+    "aliases": [
+      "e401",
+      "sodium alginate"
+    ],
+    "category": "aditivo",
+    "harm_score": 15,
+    "description": "Espesante extraido de algas pardas de bajo riesgo.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_68",
+    "name": "almidon modificado",
+    "aliases": [
+      "almidon modificado de maiz",
+      "modified starch",
+      "modified food starch"
+    ],
+    "category": "aditivo",
+    "harm_score": 35,
+    "description": "Almidon alterado quimica o fisicamente tipico de ultraprocesados.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_32",
+    "name": "amarillo de quinoleina",
+    "aliases": [
+      "e104",
+      "quinoline yellow"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Colorante sintetico con advertencia de hiperactividad infantil en la UE.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_21",
+    "name": "amarillo ocaso",
+    "aliases": [
+      "e110",
+      "sunset yellow",
+      "amarillo 6"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Colorante azoico asociado a hiperactividad infantil; ingesta diaria admisible reducida.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_113",
+    "name": "aroma de humo",
+    "aliases": [
+      "sabor a humo",
+      "smoke flavoring"
+    ],
+    "category": "riesgoso",
+    "harm_score": 65,
+    "description": "Aromatizantes de humo retirados o restringidos en la UE por genotoxicidad.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_107",
+    "name": "arroz blanco pulido",
+    "aliases": [
+      "arroz blanco refinado",
+      "polished white rice"
+    ],
+    "category": "aditivo",
+    "harm_score": 25,
+    "description": "Cereal refinado con menor fibra que el grano entero.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_09",
+    "name": "aspartamo",
+    "aliases": [
+      "e951",
+      "nutrasweet"
+    ],
+    "category": "aditivo",
+    "harm_score": 55,
+    "description": "IARC 2023: \"posiblemente carcinógeno\" (2B); JECFA mantiene ADI",
+    "source": "IARC"
+  },
+  {
+    "id": "ing_123",
+    "name": "avena integral",
+    "aliases": [
+      "harina de avena integral",
+      "whole grain oats"
+    ],
+    "category": "nutriente",
+    "harm_score": 0,
+    "description": "Cereal de grano entero fuente de beta-glucanos y fibra.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_54",
+    "name": "azodicarbonamida",
+    "aliases": [
+      "e927a",
+      "azodicarbonamide"
+    ],
+    "category": "riesgoso",
+    "harm_score": 75,
+    "description": "Acondicionador de masas prohibido en la UE por subproductos toxicos al hornear.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_22",
+    "name": "azorrubina",
+    "aliases": [
+      "e122",
+      "carmoisina",
+      "carmoisine"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Colorante azoico sujeto a advertencia de actividad y atencion en ninos en la UE.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_20",
+    "name": "azucar anadida",
+    "aliases": [
+      "azúcar",
+      "sucrosa",
+      "sacarosa"
+    ],
+    "category": "nutriente",
+    "harm_score": 0,
+    "description": "El exceso se penaliza vía §2 (azúcares), no aquí",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_95",
+    "name": "azucar invertido",
+    "aliases": [
+      "invert sugar",
+      "jarabe de azucar invertido"
+    ],
+    "category": "aditivo",
+    "harm_score": 55,
+    "description": "Mezcla liquida de glucosa y fructosa empleada como azucar libre.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_25",
+    "name": "azul brillante",
+    "aliases": [
+      "e133",
+      "blue 1",
+      "brilliant blue fcf"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Colorante sintetico de uso cosmetico en ultraprocesados.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_37",
+    "name": "benzoato de potasio",
+    "aliases": [
+      "e212",
+      "potassium benzoate"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Sal del acido benzoico empleada como conservante acido.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_13",
+    "name": "benzoato de sodio",
+    "aliases": [
+      "e211"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Puede formar benceno en presencia de ácido ascórbico",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_05",
+    "name": "bha",
+    "aliases": [
+      "e320",
+      "butilhidroxianisol"
+    ],
+    "category": "riesgoso",
+    "harm_score": 65,
+    "description": "Antioxidante sintético; IARC 2B",
+    "source": "IARC"
+  },
+  {
+    "id": "ing_11",
+    "name": "bht",
+    "aliases": [
+      "e321",
+      "butilhidroxitolueno"
+    ],
+    "category": "aditivo",
+    "harm_score": 55,
+    "description": "Antioxidante sintético; EFSA revaluó ADI a la baja",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_118",
+    "name": "bicarbonato de sodio",
+    "aliases": [
+      "e500",
+      "sodium bicarbonate"
+    ],
+    "category": "aditivo",
+    "harm_score": 5,
+    "description": "Gasificante y regulador de acidez ampliamente seguro.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_42",
+    "name": "bisulfito de sodio",
+    "aliases": [
+      "e222",
+      "sodium hydrogen sulfite"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Conservante sulfito con declaracion alergenica obligatoria.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_53",
+    "name": "bromato de potasio",
+    "aliases": [
+      "e924",
+      "potassium bromate"
+    ],
+    "category": "riesgoso",
+    "harm_score": 90,
+    "description": "Mejorante harinero prohibido en la UE; clasificado posiblemente carcinogeno (2B).",
+    "source": "IARC"
+  },
+  {
+    "id": "ing_28",
+    "name": "caramelo amonico",
+    "aliases": [
+      "e150c",
+      "ammonia caramel",
+      "colorante caramelo iii"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Colorante caramelo clase III con presencia controlada de subproductos nitrogenados.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_29",
+    "name": "caramelo de sulfito amonico",
+    "aliases": [
+      "e150d",
+      "sulfite ammonia caramel",
+      "colorante caramelo iv",
+      "caramelo clase iv",
+      "carameloclase iv",
+      "caramelo iv"
+    ],
+    "category": "riesgoso",
+    "harm_score": 60,
+    "description": "Puede contener 4-MEI, clasificado como posiblemente carcinogeno (grupo 2B).",
+    "source": "IARC"
+  },
+  {
+    "id": "ing_64",
+    "name": "carboximetilcelulosa",
+    "aliases": [
+      "e466",
+      "cmc",
+      "goma de celulosa"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Espesante emulsionante asociado a cambios de microbiota intestinal.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_17",
+    "name": "carragenano",
+    "aliases": [
+      "e407",
+      "carragenina",
+      "sin 407",
+      "ins 407"
+    ],
+    "category": "aditivo",
+    "harm_score": 35,
+    "description": "Controvertido: inflamación intestinal en modelos animales",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_83",
+    "name": "ciclamato de sodio",
+    "aliases": [
+      "e952",
+      "sodium cyclamate"
+    ],
+    "category": "riesgoso",
+    "harm_score": 60,
+    "description": "Edulcorante artificial prohibido en EE. UU. por hallazgos toxicologicos.",
+    "source": "FDA"
+  },
+  {
+    "id": "ing_34",
+    "name": "colorante artificial",
+    "aliases": [
+      "colorantes artificiales",
+      "artificial color",
+      "artificial colors"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Colorante sintetico generico marcador de alimentos ultraprocesados.",
+    "source": "FDA"
+  },
+  {
+    "id": "ing_100",
+    "name": "concentrado de jugo de fruta",
+    "aliases": [
+      "jugo concentrado",
+      "fruit juice concentrate"
+    ],
+    "category": "aditivo",
+    "harm_score": 35,
+    "description": "Fuente de azucares libres frecuentemente usada para omitir azucar refinado.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_66",
+    "name": "datem",
+    "aliases": [
+      "e472e",
+      "esteres diacetiltartaricos"
+    ],
+    "category": "aditivo",
+    "harm_score": 35,
+    "description": "Emulsionante habitual en panificados ultraprocesados.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_93",
+    "name": "dextrosa",
+    "aliases": [
+      "dextrose",
+      "glucosa anhidra"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Azucar simple de absorcion rapida frecuentemente encubierto en etiquetas.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_61",
+    "name": "difosfatos",
+    "aliases": [
+      "e450",
+      "pirofosfato de sodio",
+      "diphosphates"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Fosfatos anadidos que elevan la carga renal y cardiovascular en exceso.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_40",
+    "name": "dioxido de azufre",
+    "aliases": [
+      "e220",
+      "sulfur dioxide",
+      "anhidrido sulfuroso"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Conservante alergeno que puede provocar broncoespasmo en personas sensibles.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_119",
+    "name": "dioxido de silicio",
+    "aliases": [
+      "e551",
+      "silicon dioxide",
+      "silice"
+    ],
+    "category": "aditivo",
+    "harm_score": 25,
+    "description": "Antiaglomerante mineral en reevaluacion por fraccion de nanoparticulas.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_06",
+    "name": "dioxido de titanio",
+    "aliases": [
+      "e171",
+      "titanium dioxide"
+    ],
+    "category": "riesgoso",
+    "harm_score": 60,
+    "description": "EFSA 2021: no se puede considerar seguro como aditivo alimentario",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_52",
+    "name": "edta disodico calcico",
+    "aliases": [
+      "e385",
+      "calcium disodium edta"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Secuestrante sintetico con ingesta diaria admisible baja.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_91",
+    "name": "eritritol",
+    "aliases": [
+      "e968",
+      "erythritol"
+    ],
+    "category": "aditivo",
+    "harm_score": 30,
+    "description": "Polialcohol bajo en calorias bajo vigilancia por estudios observacionales recientes.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_24",
+    "name": "eritrosina",
+    "aliases": [
+      "e127",
+      "red 3",
+      "rojo 3"
+    ],
+    "category": "riesgoso",
+    "harm_score": 65,
+    "description": "Colorante con yodo restringido por preocupaciones tiroideas y carcinogenicas en animales.",
+    "source": "FDA"
+  },
+  {
+    "id": "ing_67",
+    "name": "estearoil lactilato de sodio",
+    "aliases": [
+      "e481",
+      "ssl",
+      "sodium stearoyl lactylate"
+    ],
+    "category": "aditivo",
+    "harm_score": 35,
+    "description": "Emulsionante sintetico empleado para textura de panes industriales.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_121",
+    "name": "extracto de levadura",
+    "aliases": [
+      "yeast extract",
+      "levadura autolizada"
+    ],
+    "category": "aditivo",
+    "harm_score": 25,
+    "description": "Realzador de sabor con glutamato natural concentrado.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_122",
+    "name": "fibra de achicoria",
+    "aliases": [
+      "inulina",
+      "chicory root fiber"
+    ],
+    "category": "nutriente",
+    "harm_score": 0,
+    "description": "Fibra prebiotica soluble de origen vegetal.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_117",
+    "name": "fosfato de calcio",
+    "aliases": [
+      "e341",
+      "calcium phosphate"
+    ],
+    "category": "aditivo",
+    "harm_score": 20,
+    "description": "Antiaglomerante y fortificante mineral de riesgo bajo.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_116",
+    "name": "fosfato de sodio",
+    "aliases": [
+      "e339",
+      "sodium phosphate",
+      "fosfato disodico",
+      "sin 339",
+      "ins 339"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Sal fosfatada reguladora que incrementa ingesta de fosforo inorganico.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_96",
+    "name": "fructosa cristalina",
+    "aliases": [
+      "crystalline fructose"
+    ],
+    "category": "aditivo",
+    "harm_score": 60,
+    "description": "Fructosa purificada industrial asociada a sobrecarga metabolica hepatica.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_49",
+    "name": "galato de propilo",
+    "aliases": [
+      "e310",
+      "propyl gallate"
+    ],
+    "category": "aditivo",
+    "harm_score": 55,
+    "description": "Antioxidante sintetico vigilado por potencial sensibilidad e interaccion hormonal.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_80",
+    "name": "glutamato monopotasico",
+    "aliases": [
+      "e622",
+      "monopotassium glutamate"
+    ],
+    "category": "aditivo",
+    "harm_score": 35,
+    "description": "Potenciador de sabor alternativo al glutamato monosodico.",
+    "source": "JECFA"
+  },
+  {
+    "id": "ing_16",
+    "name": "glutamato monosodico",
+    "aliases": [
+      "msg",
+      "e621"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Potenciador de sabor; ADI dentro de rangos normales",
+    "source": "JECFA"
+  },
+  {
+    "id": "ing_71",
+    "name": "goma arabiga",
+    "aliases": [
+      "e414",
+      "arabic gum",
+      "acacia gum"
+    ],
+    "category": "aditivo",
+    "harm_score": 10,
+    "description": "Fibra soluble estabilizante de bajo riesgo documentado.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_72",
+    "name": "goma garrofin",
+    "aliases": [
+      "e410",
+      "locust bean gum",
+      "goma de algarrobo"
+    ],
+    "category": "aditivo",
+    "harm_score": 15,
+    "description": "Espesante natural de semilla de algarrobo con bajo riesgo.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_73",
+    "name": "goma gellan",
+    "aliases": [
+      "e418",
+      "gellan gum"
+    ],
+    "category": "aditivo",
+    "harm_score": 20,
+    "description": "Gelificante fermentado habitual en bebidas vegetales industriales.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_70",
+    "name": "goma guar",
+    "aliases": [
+      "e412",
+      "guar gum"
+    ],
+    "category": "aditivo",
+    "harm_score": 15,
+    "description": "Espesante vegetal de bajo riesgo en dosis normales.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_69",
+    "name": "goma xantana",
+    "aliases": [
+      "e415",
+      "xanthan gum"
+    ],
+    "category": "aditivo",
+    "harm_score": 15,
+    "description": "Espesante fermentado generalmente seguro; puede causar molestias digestivas en exceso.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_01",
+    "name": "grasa trans",
+    "aliases": [
+      "grasas trans",
+      "grasa vegetal parcialmente hidrogenada"
+    ],
+    "category": "riesgoso",
+    "harm_score": 95,
+    "description": "OMS: las grasas trans industriales deben eliminarse; riesgo cardiovascular",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_77",
+    "name": "guanilato disodico",
+    "aliases": [
+      "e627",
+      "disodium guanylate"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Potenciador de sabor ultraprocesado usado junto con glutamato.",
+    "source": "JECFA"
+  },
+  {
+    "id": "ing_105",
+    "name": "harina de trigo enriquecida",
+    "aliases": [
+      "enriched wheat flour",
+      "harina enriquecida",
+      "harina de trigo fortificada"
+    ],
+    "category": "aditivo",
+    "harm_score": 35,
+    "description": "Harina refinada desprovista de salvado y germen con vitaminas reanadidas.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_124",
+    "name": "harina de trigo integral",
+    "aliases": [
+      "whole wheat flour",
+      "trigo integral"
+    ],
+    "category": "nutriente",
+    "harm_score": 0,
+    "description": "Harina de grano entero con salvado y germen conservados.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_106",
+    "name": "harina refinada",
+    "aliases": [
+      "harina blanca",
+      "harina de trigo blanca",
+      "refined flour"
+    ],
+    "category": "aditivo",
+    "harm_score": 35,
+    "description": "Cereal refinado de baja fibra y respuesta glucemica elevada.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_26",
+    "name": "indigotina",
+    "aliases": [
+      "e132",
+      "blue 2",
+      "indigo carmine"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Colorante sintetico azul sin valor nutricional.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_78",
+    "name": "inosinato disodico",
+    "aliases": [
+      "e631",
+      "disodium inosinate"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Potenciador de sabor sinergico para snacks salados.",
+    "source": "JECFA"
+  },
+  {
+    "id": "ing_99",
+    "name": "jarabe de agave",
+    "aliases": [
+      "agave syrup",
+      "nectar de agave"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Endulzante rico en fructosa que contabiliza como azucar libre.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_98",
+    "name": "jarabe de arroz",
+    "aliases": [
+      "rice syrup",
+      "sirope de arroz",
+      "jarabe de arroz integral"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Azucar libre de alto indice glucemico habitual en productos saludables.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_94",
+    "name": "jarabe de glucosa",
+    "aliases": [
+      "glucose syrup",
+      "sirope de glucosa"
+    ],
+    "category": "aditivo",
+    "harm_score": 55,
+    "description": "Azucar anadido ultraprocesado de alto indice glucemico.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_07",
+    "name": "jarabe de maiz",
+    "aliases": [
+      "corn syrup",
+      "sirope de maiz"
+    ],
+    "category": "aditivo",
+    "harm_score": 60,
+    "description": "Azúcar añadido ultraprocesado",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_03",
+    "name": "jarabe de maiz alta fructosa",
+    "aliases": [
+      "hfcs",
+      "jarabe de maíz de alta fructosa",
+      "isoglucosa",
+      "jarabe de alta fructosa"
+    ],
+    "category": "riesgoso",
+    "harm_score": 85,
+    "description": "Azúcar añadido ultraprocesado; ligado a resistencia a la insulina en meta-análisis",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_104",
+    "name": "jarabe de malta",
+    "aliases": [
+      "malt syrup",
+      "extracto de malta"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Endulzante rico en maltosa contado como azucar anadido.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_58",
+    "name": "lactato de sodio",
+    "aliases": [
+      "e325",
+      "sodium lactate"
+    ],
+    "category": "aditivo",
+    "harm_score": 15,
+    "description": "Humectante y regulador de acidez de bajo riesgo.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_102",
+    "name": "lactosa",
+    "aliases": [
+      "lactose",
+      "azucar de la leche"
+    ],
+    "category": "nutriente",
+    "harm_score": 0,
+    "description": "Azucar naturalmente presente en lacteos.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_75",
+    "name": "lecitina de soja",
+    "aliases": [
+      "e322",
+      "soy lecithin",
+      "lecitina",
+      "lecitina de soya",
+      "sin 322",
+      "ins 322"
+    ],
+    "category": "aditivo",
+    "harm_score": 15,
+    "description": "Emulsionante comun de bajo riesgo; declarar presencia de soja como alergeno.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_89",
+    "name": "maltitol",
+    "aliases": [
+      "e965",
+      "jarabe de maltitol"
+    ],
+    "category": "aditivo",
+    "harm_score": 30,
+    "description": "Polialcohol de indice glucemico moderado que puede causar malestar digestivo.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_15",
+    "name": "maltodextrina",
+    "aliases": [
+      "maltilosa"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Índice glucémico muy alto; azúcar añadido encubierto",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_103",
+    "name": "maltosa",
+    "aliases": [
+      "maltose",
+      "azucar de malta"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Disacarido de alto indice glucemico usado como edulcorante industrial.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_108",
+    "name": "manteca vegetal",
+    "aliases": [
+      "grasa vegetal hidrogenada",
+      "vegetable shortening"
+    ],
+    "category": "riesgoso",
+    "harm_score": 85,
+    "description": "Grasa industrial rica en acidos grasos saturados o trans.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_31",
+    "name": "marron ht",
+    "aliases": [
+      "e155",
+      "brown ht"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Colorante azoico marron asociado a reacciones de sensibilidad.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_101",
+    "name": "melaza",
+    "aliases": [
+      "molasses",
+      "miel de cana"
+    ],
+    "category": "nutriente",
+    "harm_score": 0,
+    "description": "Azucar culinario; su exceso se evalua en el perfil nutricional de azucares.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_44",
+    "name": "metabisulfito de potasio",
+    "aliases": [
+      "e224",
+      "potassium metabisulfite"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Conservante sulfito empleado en vinos y alimentos deshidratados.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_43",
+    "name": "metabisulfito de sodio",
+    "aliases": [
+      "e223",
+      "sodium metabisulfite"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Conservante y antioxidante sulfito con potencial alergenico respiratorio.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_38",
+    "name": "metilparabeno",
+    "aliases": [
+      "e218",
+      "methyl p hydroxybenzoate"
+    ],
+    "category": "aditivo",
+    "harm_score": 55,
+    "description": "Conservante parabeno en evaluacion por posible actividad endocrina.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_65",
+    "name": "mono y digliceridos",
+    "aliases": [
+      "e471",
+      "mono y digliceridos de acidos grasos",
+      "mono and diglycerides"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Emulsionante industrial que puede contener trazas de grasas saturadas o trans.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_48",
+    "name": "natamicina",
+    "aliases": [
+      "e235",
+      "natamycin",
+      "pimaricina"
+    ],
+    "category": "aditivo",
+    "harm_score": 30,
+    "description": "Conservante antifungico superficial usado en quesos y embutidos.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_30",
+    "name": "negro brillante",
+    "aliases": [
+      "e151",
+      "brilliant black bn",
+      "negro bn"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Colorante diazoico sintetico de uso restringido.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_86",
+    "name": "neotamo",
+    "aliases": [
+      "e961",
+      "neotame"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Edulcorante derivado del aspartamo de muy alta potencia.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_45",
+    "name": "nitrato de potasio",
+    "aliases": [
+      "e252",
+      "potassium nitrate"
+    ],
+    "category": "aditivo",
+    "harm_score": 55,
+    "description": "Conservante curante que puede reducirse a nitritos y nitrosaminas.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_10",
+    "name": "nitrato de sodio",
+    "aliases": [
+      "e251"
+    ],
+    "category": "aditivo",
+    "harm_score": 55,
+    "description": "Conservante; puede convertirse en nitrito",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_04",
+    "name": "nitrito de sodio",
+    "aliases": [
+      "e250",
+      "nitrito sódico"
+    ],
+    "category": "riesgoso",
+    "harm_score": 70,
+    "description": "Precursor de nitrosaminas; IARC clasifica la carne procesada grupo 1",
+    "source": "IARC"
+  },
+  {
+    "id": "ing_74",
+    "name": "pectina",
+    "aliases": [
+      "e440",
+      "pectin"
+    ],
+    "category": "nutriente",
+    "harm_score": 0,
+    "description": "Fibra soluble natural derivada de frutas.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_97",
+    "name": "polidextrosa",
+    "aliases": [
+      "e1200",
+      "polydextrose"
+    ],
+    "category": "aditivo",
+    "harm_score": 25,
+    "description": "Polimero sintetico usado como fibra y agente de carga.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_63",
+    "name": "polifosfatos",
+    "aliases": [
+      "e452",
+      "hexametafosfato de sodio",
+      "polyphosphates"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Aditivos de fosfato con limite diario acumulado revisado a la baja.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_60",
+    "name": "polisorbato 60",
+    "aliases": [
+      "e435",
+      "polysorbate 60"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Emulsionante sintetico de uso en pasteleria y helados industriales.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_59",
+    "name": "polisorbato 80",
+    "aliases": [
+      "e433",
+      "polysorbate 80"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Emulsionante sintetico vinculado a alteracion de la barrera intestinal en estudios.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_23",
+    "name": "ponceau 4r",
+    "aliases": [
+      "e124",
+      "rojo cochinilla a",
+      "cochineal red a"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Colorante azoico sintetico con advertencia infantil y limite estricto de ingesta.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_18",
+    "name": "potasio sorbato",
+    "aliases": [
+      "e202",
+      "sorbato de potasio"
+    ],
+    "category": "aditivo",
+    "harm_score": 30,
+    "description": "Conservante de bajo riesgo documentado",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_115",
+    "name": "propilenglicol",
+    "aliases": [
+      "e1520",
+      "propylene glycol"
+    ],
+    "category": "aditivo",
+    "harm_score": 35,
+    "description": "Solvente y humectante sintetico usado en aromas y reposteria.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_39",
+    "name": "propilparabeno",
+    "aliases": [
+      "e216",
+      "propylparaben"
+    ],
+    "category": "riesgoso",
+    "harm_score": 65,
+    "description": "Parabeno retirado como aditivo alimentario en la UE por dudas toxicologicas.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_46",
+    "name": "propionato de calcio",
+    "aliases": [
+      "e282",
+      "calcium propionate"
+    ],
+    "category": "aditivo",
+    "harm_score": 25,
+    "description": "Conservante de panificacion industrial de riesgo bajo en dosis habituales.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_47",
+    "name": "propionato de sodio",
+    "aliases": [
+      "e281",
+      "sodium propionate"
+    ],
+    "category": "aditivo",
+    "harm_score": 25,
+    "description": "Conservante antimoho usado en productos horneados industriales.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_81",
+    "name": "proteina vegetal hidrolizada",
+    "aliases": [
+      "hvp",
+      "hydrolyzed vegetable protein"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Fuente concentrada de glutamatos libres usada para intensificar sabor.",
+    "source": "FDA"
+  },
+  {
+    "id": "ing_79",
+    "name": "ribonucleotidos disodicos",
+    "aliases": [
+      "e635",
+      "disodium 5 ribonucleotides"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Mezcla potenciadora de sabor asociada a mayor palatabilidad artificial.",
+    "source": "JECFA"
+  },
+  {
+    "id": "ing_33",
+    "name": "rojo 2g",
+    "aliases": [
+      "e128",
+      "red 2g"
+    ],
+    "category": "riesgoso",
+    "harm_score": 75,
+    "description": "Colorante azoico suspendido en la UE por metabolizarse a anilina.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_14",
+    "name": "rojo allura",
+    "aliases": [
+      "e129",
+      "red 40",
+      "colorante rojo 40"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Colorante azoico, mismo grupo de preocupación que tartrazina",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_112",
+    "name": "saborizante artificial",
+    "aliases": [
+      "aroma artificial",
+      "saborizantes artificiales",
+      "artificial flavor"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Compuesto aromatico sintetico marcador de ultraprocesamiento.",
+    "source": "FDA"
+  },
+  {
+    "id": "ing_114",
+    "name": "saborizante natural",
+    "aliases": [
+      "aroma natural",
+      "natural flavor"
+    ],
+    "category": "aditivo",
+    "harm_score": 15,
+    "description": "Extracto aromatizante empleado para estandarizar sabor industrial.",
+    "source": "FDA"
+  },
+  {
+    "id": "ing_84",
+    "name": "sacarina",
+    "aliases": [
+      "e954",
+      "saccharin",
+      "sacarina sodica"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Edulcorante no calorico sintetico con impacto potencial en tolerancia a glucosa.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_19",
+    "name": "sal",
+    "aliases": [
+      "sal de mesa",
+      "cloruro de sodio"
+    ],
+    "category": "nutriente",
+    "harm_score": 0,
+    "description": "El exceso se penaliza vía §2 (sodio), no aquí",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_120",
+    "name": "sorbato de calcio",
+    "aliases": [
+      "e203",
+      "calcium sorbate"
+    ],
+    "category": "aditivo",
+    "harm_score": 30,
+    "description": "Conservante antifungico de uso similar al sorbato de potasio.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_88",
+    "name": "sorbitol",
+    "aliases": [
+      "e420",
+      "jarabe de sorbitol"
+    ],
+    "category": "aditivo",
+    "harm_score": 25,
+    "description": "Polialcohol edulcorante con efecto laxante en dosis elevadas.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_92",
+    "name": "stevia",
+    "aliases": [
+      "e960",
+      "glucosidos de esteviol",
+      "steviol glycosides"
+    ],
+    "category": "aditivo",
+    "harm_score": 15,
+    "description": "Edulcorante no calorico derivado de planta con margen de seguridad amplio.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_85",
+    "name": "sucralosa",
+    "aliases": [
+      "e955",
+      "sucralose",
+      "splenda"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Edulcorante clorado sintetico; OMS desaconseja edulcorantes no azucarados a largo plazo.",
+    "source": "OMS"
+  },
+  {
+    "id": "ing_41",
+    "name": "sulfito de sodio",
+    "aliases": [
+      "e221",
+      "sodium sulfite"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Conservante sulfito capaz de desencadenar reacciones en asmaticos.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_12",
+    "name": "tartrazina",
+    "aliases": [
+      "e102",
+      "yellow 5",
+      "amarillo 5",
+      "tartracina",
+      "tartrazine"
+    ],
+    "category": "aditivo",
+    "harm_score": 50,
+    "description": "Colorante azoico; EFSA 2023 bajó ADI por hiperactividad infantil",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_50",
+    "name": "tbhq",
+    "aliases": [
+      "e319",
+      "terbutilhidroquinona",
+      "tertiary butylhydroquinone"
+    ],
+    "category": "riesgoso",
+    "harm_score": 65,
+    "description": "Antioxidante sintetico derivado del petroleo con margen estrecho de seguridad.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_57",
+    "name": "tocoferoles",
+    "aliases": [
+      "e306",
+      "extracto rico en tocoferoles",
+      "vitamina e"
+    ],
+    "category": "nutriente",
+    "harm_score": 0,
+    "description": "Antioxidante liposoluble derivado de vitamina E.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_62",
+    "name": "trifosfatos",
+    "aliases": [
+      "e451",
+      "tripolifosfato de sodio",
+      "triphosphates"
+    ],
+    "category": "aditivo",
+    "harm_score": 40,
+    "description": "Estabilizante fosfatado comun en carnes procesadas.",
+    "source": "EFSA"
+  },
+  {
+    "id": "ing_27",
+    "name": "verde rapido",
+    "aliases": [
+      "e143",
+      "green 3",
+      "fast green fcf"
+    ],
+    "category": "aditivo",
+    "harm_score": 45,
+    "description": "Colorante sintetico restringido en varios mercados alimentarios.",
+    "source": "JECFA"
+  },
+  {
+    "id": "ing_90",
+    "name": "xilitol",
+    "aliases": [
+      "e967",
+      "xylitol"
+    ],
+    "category": "aditivo",
+    "harm_score": 20,
+    "description": "Polialcohol edulcorante de bajo indice glucemico; efecto laxante en exceso.",
+    "source": "EFSA"
+  }
+]

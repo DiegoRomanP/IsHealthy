@@ -24,6 +24,8 @@ class GetFeed:
         likes: LikeRepository,
         products: ProductRepository,
         feed_cache: FeedCache,
+        *,
+        use_denormalized_counts: bool = False,
     ) -> None:
         self._posts = posts
         self._users = users
@@ -31,6 +33,7 @@ class GetFeed:
         self._likes = likes
         self._products = products
         self._cache = feed_cache
+        self._use_denormalized_counts = use_denormalized_counts
 
     async def execute(
         self,
@@ -54,8 +57,12 @@ class GetFeed:
         if page_rows:
             post_ids = [p.id for p in page_rows]
             user_ids = list({p.user_id for p in page_rows})
-            comments_counts = await self._comments.count_by_posts(post_ids)
-            likes_counts = await self._likes.count_by_posts(post_ids)
+            if self._use_denormalized_counts:
+                comments_counts = {p.id: p.comments_count for p in page_rows}
+                likes_counts = {p.id: p.likes_count for p in page_rows}
+            else:
+                comments_counts = await self._comments.count_by_posts(post_ids)
+                likes_counts = await self._likes.count_by_posts(post_ids)
             liked_ids = await self._likes.liked_post_ids(viewer_id, post_ids)
             product_ids = list(
                 {

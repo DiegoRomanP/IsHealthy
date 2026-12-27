@@ -19,6 +19,22 @@ class StoredImage(NamedTuple):
     content_type: str
 
 
+class PresignedUpload(NamedTuple):
+    image_id: str
+    upload_url: str
+    expires_in: int
+    public_url: str
+    thumb_url: str
+
+
+class IdempotencyStore(Protocol):
+    async def get(self, scope: str, key: str) -> bytes | None: ...
+
+    async def save(
+        self, scope: str, key: str, payload: bytes, ttl_seconds: int = 86400
+    ) -> bool: ...
+
+
 class ImageStorage(Protocol):
     async def save_image(self, data: bytes, content_type: str) -> str | None: ...
 
