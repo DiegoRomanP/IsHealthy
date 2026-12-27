@@ -11,8 +11,9 @@ import {
 import { NUTRITION_ROWS } from '../../lib/nutrition';
 import { classificationLabels, classificationTones } from '../../lib/score';
 import { timeAgo } from '../../lib/format';
-import { Card, EmptyState, PageSpinner, ScoreGauge, ScoreIcon } from '../../components/ui';
+import { Card, DetailSkeleton, EmptyState, Icon, ScoreGauge, ScoreIcon } from '../../components/ui';
 import ClaimAlertsCard from '../analyze/ClaimAlertsCard';
+import IngredientExplanationPanel from '../analyze/IngredientExplanationPanel';
 import AlternativesList from './AlternativesList';
 import VerificationPanel from './VerificationPanel';
 
@@ -32,17 +33,25 @@ function ProductDetail({ productId }: { productId: string }): JSX.Element {
     retry: false,
   });
 
+  const explanationQuery = useQuery({
+    queryKey: ['product', productId, 'explanation'],
+    enabled: typeof api.getProductExplanation === 'function',
+    queryFn: () => api.getProductExplanation(productId),
+    staleTime: 60_000,
+    retry: false,
+  });
+
   if (productQuery.isPending) {
-    return <PageSpinner label="Cargando producto…" />;
+    return <DetailSkeleton />;
   }
   if (productQuery.isError) {
     return (
       <EmptyState
-        emoji="🔍"
+        icon="search"
         title="No encontramos ese producto"
         description={errorMessage(productQuery.error)}
         action={
-          <Link to="/products" className="btn btn--secondary btn--sm">
+          <Link to="/products" className="btn btn--secondary btn--md">
             Volver a productos
           </Link>
         }
@@ -57,7 +66,8 @@ function ProductDetail({ productId }: { productId: string }): JSX.Element {
     <>
       <div className="page-header">
         <Link to="/products" className="page-back">
-          ← Productos
+          <Icon name="arrow-left" size={16} />
+          Productos
         </Link>
         <h1 className="page-title">Producto</h1>
       </div>
@@ -104,6 +114,8 @@ function ProductDetail({ productId }: { productId: string }): JSX.Element {
 
         <ClaimAlertsCard alerts={product.claim_alerts} />
 
+        <IngredientExplanationPanel explanation={explanationQuery.data} />
+
         <section className="analyze-section" aria-label="Información nutricional">
           <h3>
             Nutrición
@@ -133,7 +145,10 @@ function ProductDetail({ productId }: { productId: string }): JSX.Element {
 
         {product.warnings.length > 0 ? (
           <section className="analyze-section" aria-label="Avisos">
-            <h3>⚠️ Avisos</h3>
+            <h3 className="heading-with-icon">
+              <Icon name="alert-triangle" size={18} />
+              Avisos
+            </h3>
             <ul className="warning-list">
               {product.warnings.map((warning, index) => (
                 <li key={`${warning.type}-${warning.code}-${index}`} className="warning-list__item">

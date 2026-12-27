@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from '../../components/ui';
 
 interface CameraCaptureProps {
   onCapture: (blob: Blob) => void;
   onClose: () => void;
 }
 
-/**
- * Modal de cámara: getUserMedia con facingMode 'environment' (cámara trasera en
- * móvil; webcam en desktop). Captura frame → Blob WebP y llama onCapture.
- */
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -117,11 +114,12 @@ export default function CameraCapture({ onCapture, onClose }: CameraCaptureProps
           </p>
         ) : null}
         <div className="camera-modal__actions">
-          <button type="button" className="btn btn--secondary" onClick={onClose}>
+          <button type="button" className="btn btn--secondary btn--md" onClick={onClose}>
             Cancelar
           </button>
-          <button type="button" className="btn btn--primary" onClick={handleCapture} disabled={error !== null}>
-            📸 Capturar
+          <button type="button" className="btn btn--primary btn--md" onClick={handleCapture} disabled={error !== null}>
+            <Icon name="camera" size={18} />
+            Capturar
           </button>
         </div>
       </div>

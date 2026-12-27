@@ -1,6 +1,6 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type DragEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/backend';
 import { compressToWebP } from '../../lib/image';
@@ -13,11 +13,12 @@ import {
   VERIFICATION_TONES,
   novaTone,
 } from '../../lib/badges';
-import { Button, Card, ScoreGauge, ScoreIcon, Spinner } from '../../components/ui';
+import { Button, Card, Icon, ScoreGauge, ScoreIcon, Spinner } from '../../components/ui';
 import type { AnalysisResponse, PostType, ProductRef } from '../../services/schemas';
 import BarcodeScanner from './BarcodeScanner';
 import CameraCapture from './CameraCapture';
 import ClaimAlertsCard from './ClaimAlertsCard';
+import IngredientExplanationPanel from './IngredientExplanationPanel';
 import VisualMatchBanner from './VisualMatchBanner';
 
 function suggestedPostType(result: AnalysisResponse['analysis']): PostType {
@@ -34,6 +35,8 @@ export default function AnalyzePage(): JSX.Element {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [activeResponse, setActiveResponse] = useState<AnalysisResponse | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [ingredientFilter, setIngredientFilter] = useState<'all' | 'watched'>('all');
 
   const analysis = useMutation({
     mutationFn: ({ blob, code, forceOcr }: { blob: Blob; code?: string; forceOcr?: boolean }) =>
@@ -102,11 +105,31 @@ export default function AnalyzePage(): JSX.Element {
     }
   }
 
+  function handleDragOver(event: DragEvent<HTMLDivElement>): void {
+    event.preventDefault();
+    setIsDragging(true);
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>): void {
+    event.preventDefault();
+    setIsDragging(false);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>): void {
+    event.preventDefault();
+    setIsDragging(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file !== undefined && file.type.startsWith('image/')) {
+      void handleImageSource(file);
+    }
+  }
+
   function handleReset(): void {
     analysis.reset();
     confirmMatch.reset();
     setActiveResponse(null);
     setConfirmed(false);
+    setIngredientFilter('all');
     setImage(null);
     setBarcode('');
   }
@@ -147,6 +170,42 @@ export default function AnalyzePage(): JSX.Element {
   const result = activeResponse?.analysis;
   const isBusy = analysis.isPending || confirmMatch.isPending;
 
+  const explanationQuery = useQuery({
+    queryKey: [
+      'analysis-explanation',
+      result?.product.id ?? null,
+      result?.product.name ?? '',
+      result?.ingredients.map((item) => item.name).join('|') ?? '',
+    ],
+    enabled:
+      result !== undefined &&
+      (Boolean(result.product.id) || result.ingredients.length > 0),
+    queryFn: async () => {
+      if (!result) return null;
+      if (result.product.id && typeof api.getProductExplanation === 'function') {
+        return api.getProductExplanation(result.product.id);
+      }
+      if (result.ingredients.length > 0 && typeof api.explainIngredients === 'function') {
+        return api.explainIngredients({
+          product_name: result.product.name,
+          ingredients: result.ingredients.map((item) => item.name),
+          nutrition: result.nutrition,
+        });
+      }
+      return null;
+    },
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const watchedCount = result?.ingredients.filter((ingredient) => ingredient.matched).length ?? 0;
+  const visibleIngredients =
+    result === undefined
+      ? []
+      : ingredientFilter === 'watched'
+        ? result.ingredients.filter((ingredient) => ingredient.matched)
+        : result.ingredients;
+
   return (
     <>
       <div className="page-header">
@@ -158,20 +217,32 @@ export default function AnalyzePage(): JSX.Element {
 
       {result === undefined ? (
         <Card className="analyze-panel">
-          <div className="analyze-actions">
-            <label className="btn btn--secondary">
-              📁 Subir foto
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                capture="environment"
-                className="visually-hidden"
-                onChange={handleFile}
-              />
-            </label>
-            <Button variant="secondary" onClick={() => setCameraOpen(true)}>
-              📷 Usar cámara
-            </Button>
+          <div
+            className={`analyze-dropzone ${isDragging ? 'is-dragging' : ''}`.trim()}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+          >
+            <Icon name="upload" size={24} className="analyze-dropzone__icon" />
+            <p className="analyze-dropzone__title">Arrastra una foto de la etiqueta aquí</p>
+            <p className="muted analyze-dropzone__hint">JPG, PNG o WebP</p>
+            <div className="analyze-actions">
+              <label className="btn btn--secondary btn--md">
+                <Icon name="upload" size={18} />
+                Subir foto
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  className="visually-hidden"
+                  onChange={handleFile}
+                />
+              </label>
+              <Button variant="secondary" onClick={() => setCameraOpen(true)}>
+                <Icon name="camera" size={18} />
+                Usar cámara
+              </Button>
+            </div>
           </div>
           <BarcodeScanner value={barcode} onChange={setBarcode} disabled={analysis.isPending} />
           {previewUrl !== null ? (
@@ -261,7 +332,12 @@ export default function AnalyzePage(): JSX.Element {
                 ) : null}
               </h2>
               <div className="badge-row">
-                {activeResponse?.cached ? <span className="cached-pill">⚡ resultado en caché</span> : null}
+                {activeResponse?.cached ? (
+                  <span className="cached-pill">
+                    <Icon name="bolt" size={14} />
+                    resultado en caché
+                  </span>
+                ) : null}
                 {result.recognition_source !== undefined ? (
                   <span className="cached-pill">
                     {RECOGNITION_SOURCE_LABELS[result.recognition_source]}
@@ -271,7 +347,8 @@ export default function AnalyzePage(): JSX.Element {
               </div>
               <div className="analyze-actions">
                 <Button variant="primary" onClick={handlePublish}>
-                  📢 Publicar alerta al feed
+                  <Icon name="alert-triangle" size={18} />
+                  Publicar alerta al feed
                 </Button>
                 <Button variant="secondary" onClick={handleReset}>
                   Analizar otra foto
@@ -283,7 +360,29 @@ export default function AnalyzePage(): JSX.Element {
           <ClaimAlertsCard alerts={result.claim_alerts} />
 
           <section className="analyze-section" aria-label="Ingredientes a vigilar">
-            <h3>Ingredientes a vigilar</h3>
+            <div className="analyze-section__header">
+              <h3>Ingredientes a vigilar</h3>
+              {result.ingredients.length > 0 ? (
+                <div className="ingredient-filter" role="group" aria-label="Filtrar ingredientes">
+                  <button
+                    type="button"
+                    className={`ingredient-filter__btn ${ingredientFilter === 'all' ? 'is-active' : ''}`.trim()}
+                    aria-pressed={ingredientFilter === 'all'}
+                    onClick={() => setIngredientFilter('all')}
+                  >
+                    Todos ({result.ingredients.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`ingredient-filter__btn ${ingredientFilter === 'watched' ? 'is-active' : ''}`.trim()}
+                    aria-pressed={ingredientFilter === 'watched'}
+                    onClick={() => setIngredientFilter('watched')}
+                  >
+                    A vigilar ({watchedCount})
+                  </button>
+                </div>
+              ) : null}
+            </div>
             {result.ingredients.length === 0 ? (
               <p className="muted">La etiqueta no declara ingredientes.</p>
             ) : (
@@ -293,30 +392,36 @@ export default function AnalyzePage(): JSX.Element {
                     Ningún ingrediente coincide con la lista de vigilancia. Buena señal.
                   </p>
                 ) : null}
-                <ul className="ingredient-list">
-                  {result.ingredients.map((ingredient, index) => (
-                    <li key={`${ingredient.name}-${index}`} className="ingredient">
-                      <span className="ingredient__name">{ingredient.name}</span>
-                      {ingredient.matched ? (
-                        <span
-                          className={`ingredient__badge ingredient__badge--${
-                            ingredient.harm_score !== null ? harmTone(ingredient.harm_score) : 'warn'
-                          }`}
-                        >
-                          {ingredient.category ?? 'a vigilar'}
-                        </span>
-                      ) : (
-                        <span className="ingredient__badge ingredient__badge--none">no vigilado</span>
-                      )}
-                      {ingredient.matched && ingredient.description !== null ? (
-                        <p className="ingredient__description">{ingredient.description}</p>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
+                {visibleIngredients.length === 0 ? (
+                  <p className="muted">No hay ingredientes marcados para vigilar.</p>
+                ) : (
+                  <ul className="ingredient-list">
+                    {visibleIngredients.map((ingredient, index) => (
+                      <li key={`${ingredient.name}-${index}`} className="ingredient">
+                        <span className="ingredient__name">{ingredient.name}</span>
+                        {ingredient.matched ? (
+                          <span
+                            className={`ingredient__badge ingredient__badge--${
+                              ingredient.harm_score !== null ? harmTone(ingredient.harm_score) : 'warn'
+                            }`}
+                          >
+                            {ingredient.category ?? 'a vigilar'}
+                          </span>
+                        ) : (
+                          <span className="ingredient__badge ingredient__badge--none">no vigilado</span>
+                        )}
+                        {ingredient.matched && ingredient.description !== null ? (
+                          <p className="ingredient__description">{ingredient.description}</p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </>
             )}
           </section>
+
+          <IngredientExplanationPanel explanation={explanationQuery.data} />
 
           <section className="analyze-section" aria-label="Información nutricional">
             <h3>
@@ -338,7 +443,10 @@ export default function AnalyzePage(): JSX.Element {
 
           {result.warnings.length > 0 ? (
             <section className="analyze-section" aria-label="Avisos">
-              <h3>⚠️ Avisos</h3>
+              <h3 className="heading-with-icon">
+                <Icon name="alert-triangle" size={18} />
+                Avisos
+              </h3>
               <ul className="warning-list">
                 {result.warnings.map((warning, index) => (
                   <li key={`${warning.type}-${warning.code}-${index}`} className="warning-list__item">

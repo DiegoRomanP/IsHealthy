@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Button } from '../../components/ui';
+import { Button, Icon } from '../../components/ui';
 
 interface DetectedBarcode {
   rawValue: string;
@@ -143,20 +143,23 @@ export default function BarcodeScanner({
           aria-describedby={hintId}
           onChange={(event) => onChange(event.target.value)}
         />
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={disabled}
-          onClick={scanning ? () => setScanning(false) : handleStartScan}
-        >
-          {scanning ? 'Detener escáner' : 'Escanear código'}
-        </Button>
+        {supported ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            disabled={disabled}
+            onClick={scanning ? () => setScanning(false) : handleStartScan}
+          >
+            <Icon name="barcode" size={18} />
+            {scanning ? 'Detener escáner' : 'Escanear código'}
+          </Button>
+        ) : null}
         {value !== '' ? (
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="md"
             disabled={disabled}
             onClick={() => onChange('')}
             aria-label="Limpiar código de barras"
