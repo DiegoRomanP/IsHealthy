@@ -19,7 +19,7 @@ export function RequireAuth({ children }: { children: ReactNode }): JSX.Element 
   if (status === 'error') {
     return (
       <EmptyState
-        emoji="⚠️"
+        icon="alert-triangle"
         title="No se pudo cargar tu sesión"
         description={error ?? 'Revisa tu conexión e inténtalo de nuevo.'}
         action={

@@ -1009,7 +1009,11 @@ export const mockBackend: ApiBackend = {
       params.post_type === undefined
         ? posts
         : posts.filter((post) => post.post_type === params.post_type);
-    const { page, next_cursor } = paginate(filtered, params);
+    const synced = filtered.map((post) => ({
+      ...post,
+      liked_by_me: likedByMe.has(post.id),
+    }));
+    const { page, next_cursor } = paginate(synced, params);
     return feedResponseSchema.parse({ posts: page, next_cursor });
   },
 
@@ -1054,7 +1058,9 @@ export const mockBackend: ApiBackend = {
     requireMe();
     const post = posts.find((item) => item.id === id);
     if (!post) throw new ApiError(404, 'NOT_FOUND', 'Post no encontrado');
-    return postResponseSchema.parse({ post });
+    return postResponseSchema.parse({
+      post: { ...post, liked_by_me: likedByMe.has(post.id) },
+    });
   },
 
   async deletePost(id: string) {
@@ -1108,6 +1114,7 @@ export const mockBackend: ApiBackend = {
     if (!likedByMe.has(postId)) {
       likedByMe.add(postId);
       post.likes_count += 1;
+      post.liked_by_me = true;
     }
     return likeResponseSchema.parse({
       post_id: post.id,
@@ -1123,6 +1130,7 @@ export const mockBackend: ApiBackend = {
     if (!post) throw new ApiError(404, 'NOT_FOUND', 'Post no encontrado');
     if (likedByMe.delete(postId)) {
       post.likes_count = Math.max(0, post.likes_count - 1);
+      post.liked_by_me = false;
     }
   },
 

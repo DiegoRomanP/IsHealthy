@@ -160,6 +160,7 @@ function ProductDetail({ productId }: { productId: string }): JSX.Element {
         ) : null}
 
         <VerificationPanel
+          key={product.id}
           productId={product.id}
           initialStatus={product.verification_status}
         />

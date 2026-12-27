@@ -186,7 +186,7 @@
 }
 
 .compose-counter.is-limit {
-  color: var(--color-danger);
+  color: var(--color-bad-text);
   font-weight: 600;
 }
 
@@ -272,18 +272,6 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-}
-
-@keyframes like-pop {
-  0% {
-    transform: scale(1);
-  }
-  45% {
-    transform: scale(1.2);
-  }
-  100% {
-    transform: scale(1);
-  }
 }
 
 @media (max-width: 640px) {

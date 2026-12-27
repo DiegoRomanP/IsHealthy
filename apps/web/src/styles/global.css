@@ -2149,3 +2149,56 @@ h3 {
 .skeleton--w70 { width: 70%; }
 .skeleton--w75 { width: 75%; }
 .skeleton--w90 { width: 90%; }
+
+.btn--primary {
+  background: var(--color-primary-strong);
+  color: #ffffff;
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: #0f6b32;
+}
+
+.feed-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.post-card__product {
+  flex-wrap: nowrap;
+}
+
+.post-card__product-chevron {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.verify-btn,
+.field__select {
+  min-height: 44px;
+}
+
+@media (min-width: 768px) and (max-width: 920px) {
+  .app-header__inner {
+    gap: 4px;
+    padding: 8px 10px;
+  }
+
+  .app-nav__link {
+    padding: 8px 8px;
+    font-size: 0.875rem;
+  }
+
+  .app-username {
+    padding: 4px;
+    max-width: 44px;
+  }
+
+  .app-username__text {
+    display: none;
+  }
+
+  .app-logout-btn {
+    padding: 8px 10px;
+    font-size: 0.875rem;
+  }
+}

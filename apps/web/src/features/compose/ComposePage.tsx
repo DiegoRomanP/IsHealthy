@@ -256,7 +256,6 @@ export default function ComposePage(): JSX.Element {
               placeholder="Filtrar alternativas por nombre o marca…"
               value={altFilter}
               onChange={(event) => setAltFilter(event.target.value)}
-              aria-label="Filtrar alternativa más saludable"
             />
             <select
               id={altProductId}

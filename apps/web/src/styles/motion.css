@@ -67,7 +67,7 @@
 
 .post-card,
 .product-row,
-.alt-card {
+.alternative-row {
   transition:
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -77,7 +77,7 @@
 @media (hover: hover) and (pointer: fine) {
   .post-card:hover,
   .product-row:hover,
-  .alt-card:hover {
+  .alternative-row:hover {
     transform: translateY(-2px);
     box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
     border-color: rgba(22, 163, 74, 0.32);
@@ -152,7 +152,7 @@
 
   .post-card:hover,
   .product-row:hover,
-  .alt-card:hover,
+  .alternative-row:hover,
   .btn:active:not(:disabled) {
     transform: none !important;
   }

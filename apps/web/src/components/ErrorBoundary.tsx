@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { errorMessage } from '../services/backend';
+import { Icon } from './ui/Icon';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -31,8 +32,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
     return (
       <div className="empty-state" role="alert">
-        <span className="empty-state__emoji" aria-hidden="true">
-          ⚠️
+        <span className="empty-state__icon" aria-hidden="true">
+          <Icon name="alert-triangle" size={28} />
         </span>
         <h1 className="empty-state__title">Algo salió mal</h1>
         <p className="empty-state__description">{errorMessage(this.state.error)}</p>

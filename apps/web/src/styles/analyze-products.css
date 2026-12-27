@@ -76,6 +76,16 @@
   position: relative;
 }
 
+.products-search .field__input {
+  padding-right: 48px;
+}
+
+.products-search .field__input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
 .products-search__clear {
   position: absolute;
   right: 0.25rem;
