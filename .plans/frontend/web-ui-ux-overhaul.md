@@ -193,3 +193,28 @@ Primitiva SVG inline (`width`/`height` parametrizables, `viewBox="0 0 24 24"`, `
   - Endpoint de resumen de verificación (`confirms_count`, `disputes_count`, `user_verdict`) en `GET /products/:id`.
   - Suite E2E automatizada con Playwright + ESLint (`jsx-a11y`) + Stylelint.
 - **Skill local creada:** `.agents/skills/ui-craft-and-audit/SKILL.md` consolida la metodología, antipatrones, métricas M1–M6 y bucle de auditoría estricta.
+
+---
+
+## 7. Segunda Pasada (`ui-craft-and-audit`) y Re-auditoría `Gemini Neon (XHigh)`
+
+- **Mejoras aplicadas (`7ddec89`, `6c83c70`, `ab432fb`):**
+  - `skip-link` accesible (`Tab` → `#main-content`), `mobile-web-app-capable` y `theme-color: #12803c`.
+  - `ComposePage`: navegación con flechas/Home/End + roving `tabIndex` en `role="radiogroup"`, selector buscable de producto principal, contador de coincidencias / `"Sin coincidencias"` en filtros y toast `"Publicación creada"` en `FeedPage`.
+  - `ProfilePage`: listado de publicaciones propias (`Mis publicaciones`).
+  - `analyze-products.css`: migrado a tokens `--color-*` reales y estilos de skeleton/error de explicación.
+  - `IngredientExplanationPanel`: formateo legible de origen KB (`OMS / FAO`, `EFSA / Codex`, `Base nutricional`).
+  - `AnalyzePage`: búsqueda solo por código de barras sin foto, skeleton/reintento de explicación y eliminación del `"JPG, PNG o WebP"` duplicado.
+  - `VerificationPanel`: ocultamiento de `"0 confirmaciones · 0 reportes"` antes de votar.
+  - `ProductsPage`: anuncio `aria-live="polite"` del conteo de resultados.
+- **Scorecard Pass 2 (`Gemini Neon (XHigh)`):**
+  - **M3 (Iconografía):** `PASS` (`0` emojis en todo `apps/web/src`).
+  - **M6 (Calidad técnica):** `PASS` (`tsc --noEmit` 0 errores, `11/11` archivos / `53/53` tests, `vite build` en `987ms`, `0` console errors / `pageerror`s, `0` comentarios añadidos).
+  - **0 P0s.** Hallazgos P1/P2 detectados en Pass 2 remediados inmediatamente en el commit final:
+    - Restaurado `.feed-grid` de 2/3 columnas en `768px`/`1024px` (`minmax(0, 1fr)`).
+    - `VerificationPanel` ya no reinicia `hasVoted` al cambiar `initialStatus` tras refetch.
+    - Invalidación de `['profile-posts']` en Like, Delete y CreatePost.
+    - `.app-nav__link.active` migrado a `--color-ok-text` (`6.38:1` WCAG AA).
+    - `.app-username` (`min-width: 44px`) y `.post-card__product` (`min-height: 44px`).
+    - `aria-label` del enlace de perfil incluye `@${user.username}` (WCAG 2.5.3).
+    - Eliminado doble `like-pop` (solo `.action-btn--liked .ui-icon` a `220ms`) y variables indefinidas en `social.css`.
