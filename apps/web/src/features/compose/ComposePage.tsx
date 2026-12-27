@@ -1,10 +1,12 @@
 import {
   useEffect,
   useId,
+  useRef,
   useState,
   type ChangeEvent,
   type DragEvent,
   type FormEvent,
+  type KeyboardEvent,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -48,11 +50,14 @@ export default function ComposePage(): JSX.Element {
   const location = useLocation();
   const queryClient = useQueryClient();
   const altProductId = useId();
+  const productPickerId = useId();
   const fileInputId = useId();
+  const chipRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const [selectedProduct, setSelectedProduct] = useState<ProductRef | null>(() =>
     readProductRef(location.state),
   );
+  const [productFilter, setProductFilter] = useState('');
   const [postType, setPostType] = useState<PostType>(() => readPostType(location.state));
   const [alternativeId, setAlternativeId] = useState('');
   const [altFilter, setAltFilter] = useState('');
@@ -84,9 +89,31 @@ export default function ComposePage(): JSX.Element {
     mutationFn: (input: CreatePostRequest) => api.createPost(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['feed'] });
-      navigate('/', { replace: true });
+      navigate('/', { replace: true, state: { toast: 'Publicación creada' } });
     },
   });
+
+  function handleTypeKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number): void {
+    const last = POST_TYPE_OPTIONS.length - 1;
+    let nextIndex = index;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIndex = index === last ? 0 : index + 1;
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIndex = index === 0 ? last : index - 1;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = last;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    const nextOption = POST_TYPE_OPTIONS[nextIndex];
+    if (nextOption !== undefined) {
+      setPostType(nextOption.value);
+      chipRefs.current[nextIndex]?.focus();
+    }
+  }
 
   function applyImage(nextImage: Blob | null): void {
     setUploadedImageId(null);
@@ -174,7 +201,14 @@ export default function ComposePage(): JSX.Element {
     formError ?? (createPost.isError ? errorMessage(createPost.error) : null);
   const canPublish = content.trim() !== '' || image !== null || selectedProduct !== null;
   const normalizedFilter = altFilter.trim().toLowerCase();
-  const candidateAlternatives = (productsQuery.data?.products ?? []).filter((item) => {
+  const normalizedProductFilter = productFilter.trim().toLowerCase();
+  const catalogProducts = productsQuery.data?.products ?? [];
+  const candidateProducts = catalogProducts.filter((item) => {
+    if (normalizedProductFilter === '') return true;
+    const haystack = `${item.name} ${item.brand ?? ''}`.toLowerCase();
+    return haystack.includes(normalizedProductFilter);
+  });
+  const candidateAlternatives = catalogProducts.filter((item) => {
     if (item.id === selectedProduct?.id) return false;
     if (normalizedFilter === '') return true;
     const haystack = `${item.name} ${item.brand ?? ''}`.toLowerCase();
@@ -191,16 +225,21 @@ export default function ComposePage(): JSX.Element {
           <fieldset className="compose-type-fieldset">
             <legend className="field__label">Tipo de publicación</legend>
             <div className="compose-type-chips" role="radiogroup" aria-label="Tipo de publicación">
-              {POST_TYPE_OPTIONS.map((option) => {
+              {POST_TYPE_OPTIONS.map((option, index) => {
                 const selected = option.value === postType;
                 return (
                   <button
                     key={option.value}
+                    ref={(el) => {
+                      chipRefs.current[index] = el;
+                    }}
                     type="button"
                     role="radio"
                     aria-checked={selected}
+                    tabIndex={selected ? 0 : -1}
                     className={`compose-type-chip ${selected ? 'is-active' : ''}`.trim()}
                     onClick={() => setPostType(option.value)}
+                    onKeyDown={(event) => handleTypeKeyDown(event, index)}
                   >
                     <Icon name={option.icon} size={16} />
                     <span>{POST_TYPE_LABELS[option.value]}</span>
@@ -245,7 +284,48 @@ export default function ComposePage(): JSX.Element {
                 <Icon name="x" size={16} />
               </button>
             </div>
-          ) : null}
+          ) : (
+            <div className="field compose-product-picker">
+              <label className="field__label" htmlFor={productPickerId}>
+                Producto principal (opcional)
+              </label>
+              <Input
+                label="Buscar producto"
+                type="search"
+                placeholder="Filtrar productos por nombre o marca…"
+                value={productFilter}
+                onChange={(event) => setProductFilter(event.target.value)}
+              />
+              <select
+                id={productPickerId}
+                className="field__input field__select"
+                value=""
+                onChange={(event) => {
+                  const chosen = candidateProducts.find((item) => item.id === event.target.value);
+                  if (chosen !== undefined) {
+                    setSelectedProduct(chosen);
+                    setProductFilter('');
+                  }
+                }}
+              >
+                <option value="">Seleccionar producto del catálogo</option>
+                {candidateProducts.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                    {item.brand !== null ? ` · ${item.brand}` : ''}
+                    {item.score !== null ? ` (Score ${item.score})` : ''}
+                  </option>
+                ))}
+              </select>
+              {normalizedProductFilter !== '' ? (
+                <p className="compose-filter-hint" aria-live="polite">
+                  {candidateProducts.length === 0
+                    ? 'Sin coincidencias'
+                    : `${candidateProducts.length} ${candidateProducts.length === 1 ? 'producto encontrado' : 'productos encontrados'}`}
+                </p>
+              ) : null}
+            </div>
+          )}
           <div className="field">
             <label className="field__label" htmlFor={altProductId}>
               Alternativa más saludable (opcional)
@@ -272,6 +352,13 @@ export default function ComposePage(): JSX.Element {
                 </option>
               ))}
             </select>
+            {normalizedFilter !== '' ? (
+              <p className="compose-filter-hint" aria-live="polite">
+                {candidateAlternatives.length === 0
+                  ? 'Sin coincidencias'
+                  : `${candidateAlternatives.length} ${candidateAlternatives.length === 1 ? 'coincidencia' : 'coincidencias'}`}
+              </p>
+            ) : null}
           </div>
           <div
             className={`compose-dropzone ${dragActive ? 'is-dragging' : ''}`.trim()}

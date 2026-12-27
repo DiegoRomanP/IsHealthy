@@ -4,6 +4,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLikeToggle } from '../features/feed/hooks';
 import { api } from '../services/api';
+import { mockBackend } from '../services/mock';
 import type { Post } from '../services/schemas';
 
 /**
@@ -99,5 +100,26 @@ describe('useLikeToggle', () => {
 
     expect(likePost).toHaveBeenCalledWith('post_1');
     expect(unlikePost).not.toHaveBeenCalled();
+  });
+
+  it('mantiene consistencia entre mockBackend likePost/unlikePost y getFeed', async () => {
+    const initial = await mockBackend.getFeed({ limit: 1 });
+    const target = initial.posts[0];
+    expect(target).toBeDefined();
+    if (target === undefined) return;
+
+    const likedRes = await mockBackend.likePost(target.id);
+    expect(likedRes.liked_by_me).toBe(true);
+    const afterLike = await mockBackend.getFeed({ limit: 10 });
+    const foundLiked = afterLike.posts.find((item) => item.id === target.id);
+    expect(foundLiked?.liked_by_me).toBe(true);
+    expect(foundLiked?.likes_count).toBe(likedRes.likes_count);
+
+    const unlikedRes = await mockBackend.unlikePost(target.id);
+    expect(unlikedRes.liked_by_me).toBe(false);
+    const afterUnlike = await mockBackend.getFeed({ limit: 10 });
+    const foundUnliked = afterUnlike.posts.find((item) => item.id === target.id);
+    expect(foundUnliked?.liked_by_me).toBe(false);
+    expect(foundUnliked?.likes_count).toBe(unlikedRes.likes_count);
   });
 });

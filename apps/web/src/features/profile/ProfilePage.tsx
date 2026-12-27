@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/backend';
 import { useAuth } from '../../hooks/useAuth';
-import { Avatar, Card, Icon, PageSpinner } from '../../components/ui';
+import { Avatar, Card, EmptyState, Icon, PageSpinner, PostCardSkeleton } from '../../components/ui';
+import PostCard from '../feed/PostCard';
 
 export default function ProfilePage(): JSX.Element {
   const { user: sessionUser } = useAuth();
@@ -16,9 +17,20 @@ export default function ProfilePage(): JSX.Element {
   });
 
   const user = meQuery.data?.user ?? sessionUser;
+  const userId = user?.id ?? null;
+
+  const myPostsQuery = useQuery({
+    queryKey: ['profile-posts', userId],
+    queryFn: () => api.getFeed({ limit: 50 }),
+    staleTime: 30_000,
+    enabled: userId !== null,
+  });
+
   if (user === null) {
     return <PageSpinner label="Cargando perfil…" />;
   }
+
+  const myPosts = (myPostsQuery.data?.posts ?? []).filter((post) => post.user.id === user.id);
 
   const createdLabel = (() => {
     const date = new Date(user.created_at);
@@ -66,6 +78,38 @@ export default function ProfilePage(): JSX.Element {
           </Link>
         </div>
       </Card>
+      <section className="profile-posts" aria-labelledby="profile-posts-heading">
+        <h2 id="profile-posts-heading" className="profile-posts__title">
+          Mis publicaciones
+        </h2>
+        {myPostsQuery.isPending ? (
+          <div className="feed-grid" aria-busy="true" aria-label="Cargando tus publicaciones">
+            <PostCardSkeleton />
+            <PostCardSkeleton />
+          </div>
+        ) : myPostsQuery.isError ? (
+          <p className="form-error" role="alert">
+            No se pudieron cargar tus publicaciones: {errorMessage(myPostsQuery.error)}
+          </p>
+        ) : myPosts.length === 0 ? (
+          <EmptyState
+            icon="sparkles"
+            title="Aún no tienes publicaciones"
+            description="Comparte un descubrimiento, alerta o alternativa saludable con la comunidad."
+            action={
+              <Link to="/compose" className="btn btn--primary btn--sm">
+                Crear publicación
+              </Link>
+            }
+          />
+        ) : (
+          <div className="feed-grid">
+            {myPosts.map((post) => (
+              <PostCard key={post.id} post={post} />
+            ))}
+          </div>
+        )}
+      </section>
     </>
   );
 }

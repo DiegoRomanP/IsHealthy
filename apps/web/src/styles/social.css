@@ -288,3 +288,67 @@
     justify-content: center;
   }
 }
+
+.toast-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  margin: 0 0 1rem;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--color-ok-text, #166534);
+  background: var(--color-ok-soft, #e7f6ec);
+  color: var(--color-ok-text, #166534);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.toast-banner__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -0.4rem -0.5rem -0.4rem 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-sm, 8px);
+}
+
+.toast-banner__close:hover,
+.toast-banner__close:focus-visible {
+  background: rgb(22 101 52 / 0.12);
+}
+
+.feed-status-line {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.compose-filter-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
+.compose-product-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.profile-posts {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.profile-posts__title {
+  font-size: 1.15rem;
+  font-weight: 600;
+}

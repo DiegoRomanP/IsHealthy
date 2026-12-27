@@ -13,6 +13,9 @@ export function AppLayout(): JSX.Element {
 
   return (
     <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        Saltar al contenido principal
+      </a>
       <header className="app-header">
         <div className="app-header__inner">
           <NavLink to="/" className="app-logo">
@@ -51,7 +54,7 @@ export function AppLayout(): JSX.Element {
           </div>
         </div>
       </header>
-      <main className="app-main">
+      <main id="main-content" className="app-main" tabIndex={-1}>
         <Outlet />
       </main>
       <nav className="bottom-nav" aria-label="Navegación principal móvil">

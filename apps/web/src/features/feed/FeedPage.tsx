@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Button,
   ConfirmDialog,
@@ -16,18 +16,35 @@ import FeedFilters, { type FeedFilterValue } from './FeedFilters';
 import { useDeletePost, useFeed } from './hooks';
 import PostCard from './PostCard';
 
+function readToast(state: unknown): string | null {
+  if (typeof state !== 'object' || state === null) return null;
+  const value = (state as Record<string, unknown>).toast;
+  return typeof value === 'string' && value.trim() !== '' ? value : null;
+}
+
 export default function FeedPage(): JSX.Element {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [filter, setFilter] = useState<FeedFilterValue>('all');
   const [pendingDelete, setPendingDelete] = useState<Post | null>(null);
+  const [toast, setToast] = useState<string | null>(() => readToast(location.state));
   const postType = filter === 'all' ? undefined : filter;
   const feed = useFeed(postType);
   const { user } = useAuth();
   const deletePost = useDeletePost();
 
+  function dismissToast(): void {
+    setToast(null);
+    if (readToast(location.state) !== null) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }
+
   function handleConfirmDelete(): void {
     if (pendingDelete === null) return;
     const targetId = pendingDelete.id;
     deletePost.mutate(targetId, {
+      onSuccess: () => setToast('Publicación eliminada'),
       onSettled: () => setPendingDelete(null),
     });
   }
@@ -49,7 +66,27 @@ export default function FeedPage(): JSX.Element {
           <span>Publicar</span>
         </Link>
       </div>
+      {toast !== null ? (
+        <div className="toast-banner" role="status">
+          <span>{toast}</span>
+          <button
+            type="button"
+            className="toast-banner__close"
+            aria-label="Cerrar notificación"
+            onClick={dismissToast}
+          >
+            <Icon name="x" size={16} />
+          </button>
+        </div>
+      ) : null}
       <FeedFilters value={filter} onChange={setFilter} />
+      {!feed.isPending && !feed.isError ? (
+        <p className="feed-status-line" aria-live="polite">
+          {posts.length}{' '}
+          {posts.length === 1 ? 'publicación' : 'publicaciones'}
+          {filter === 'all' ? '' : ' en este filtro'}
+        </p>
+      ) : null}
       {deletePost.isError ? (
         <p className="form-error" role="alert">
           {errorMessage(deletePost.error)}

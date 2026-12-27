@@ -183,4 +183,32 @@ describe('ComposePage', () => {
       );
     });
   });
+
+  it('permite navegar el radiogroup de tipo de publicación con teclado', () => {
+    renderCompose();
+    const discovery = screen.getByRole('radio', { name: 'Descubrimiento' });
+    const warning = screen.getByRole('radio', { name: 'Advertencia' });
+    const review = screen.getByRole('radio', { name: 'Reseña' });
+
+    expect(discovery.getAttribute('aria-checked')).toBe('true');
+    expect(discovery.getAttribute('tabindex')).toBe('0');
+    expect(warning.getAttribute('tabindex')).toBe('-1');
+
+    fireEvent.keyDown(discovery, { key: 'ArrowRight' });
+    expect(warning.getAttribute('aria-checked')).toBe('true');
+    expect(warning.getAttribute('tabindex')).toBe('0');
+    expect(document.activeElement).toBe(warning);
+
+    fireEvent.keyDown(warning, { key: 'End' });
+    expect(review.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(review);
+
+    fireEvent.keyDown(review, { key: 'Home' });
+    expect(discovery.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(discovery);
+
+    fireEvent.keyDown(discovery, { key: 'ArrowLeft' });
+    expect(review.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(review);
+  });
 });
