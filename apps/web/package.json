@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "lint": "tsc --noEmit",
+    "lint": "tsc --noEmit && node scripts/check-ui-rules.mjs",
+    "check:ui": "node scripts/check-ui-rules.mjs",
     "test": "vitest run"
   },
   "dependencies": {

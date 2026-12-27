@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+set -e
+
+staged=$(git diff --cached --name-only -- apps/web/src/)
+if [ -n "$staged" ]; then
+  node apps/web/scripts/check-ui-rules.mjs
+fi
