@@ -62,3 +62,12 @@ src/
 Ambos clientes soportan desarrollo desacoplado sin backend:
 - Web: `VITE_USE_MOCK=true` en `apps/web/.env`.
 - Móvil: `EXPO_PUBLIC_USE_MOCK=true` en `apps/mobile/.env`.
+
+## Actualización UI/UX (`feat/web-ui-ux-overhaul`)
+
+- **Sistema de iconos unificado:** `apps/web/src/components/ui/Icon.tsx` reemplaza los emojis de interfaz por trazos SVG consistentes.
+- **Primitivas UI y movimiento:** `ConfirmDialog.tsx` (`<dialog>` nativo con `@starting-style`), `Skeleton.tsx` (`PostCardSkeleton`, `ProductRowSkeleton`, `DetailSkeleton`), toggle de contraseña en `Input.tsx` y hoja `apps/web/src/styles/motion.css` (`prefers-reduced-motion: reduce`).
+- **Navegación responsive:** `AppLayout.tsx` combina topbar sticky translúcida (`>= 768px`) con *Bottom Tab Bar* fija móvil (`< 768px`) que incluye acceso directo a `/profile`.
+- **Explicación de ingredientes (KB):** `IngredientExplanationPanel.tsx` está cableado a `GET /products/:id/explanation` y `POST /ingredients/explain` en `services/{backend,api,mock}.ts` y montado en `AnalyzePage.tsx` y `ProductDetailPage.tsx`.
+- **Hojas modulares:** `styles/social.css` y `styles/analyze-products.css` se importan desde `apps/web/src/main.tsx`.
+- **Skill de revisión:** `.agents/skills/ui-craft-and-audit/SKILL.md` documenta los criterios de calidad, accesibilidad y auditoría E2E del frontend.

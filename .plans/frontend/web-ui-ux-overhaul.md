@@ -1,6 +1,6 @@
 # Plan de Mejora Integral UI/UX Web — IsFitNess
 
-- **Estado:** `aprobado`
+- **Estado:** `terminado`
 - **Última actualización:** `2026-12-26`
 - **Rama prevista (Conventional Branch):** `feat/web-ui-ux-overhaul` (desde `HEAD` actual `e67e780`, con `git worktree` aislados por agente en fases paralelas).
 
@@ -169,3 +169,27 @@ Primitiva SVG inline (`width`/`height` parametrizables, `viewBox="0 0 24 24"`, `
   - `apps/web/src/main.tsx`
   - `.docs/frontend/overview.md`
   - `.plans/frontend/web-ui-ux-overhaul.md`
+
+---
+
+## 6. Resultado de Verificación y Auditoría Estricta (`Gemini Neon (XHigh)`)
+
+- **Build & Tests:** `tsc --noEmit` (`0` errores), `vitest run` (`11/11` archivos, `51/51` tests) y `vite build` (`dist/` generado en `749ms`) tras remediar los hallazgos P0/P1.
+- **Hallazgos remediados tras la auditoría (`b08fd13`):**
+  - **[P0]** `mockBackend` sincroniza `liked_by_me` con `likedByMe` en `getFeed`, `getPost`, `likePost` y `unlikePost` para evitar reversión tras `onSettled`.
+  - **[P1]** `.btn--primary` migrado a `--color-primary-strong` (`>= 4.5:1` WCAG AA).
+  - **[P1]** `.feed-grid` usa `minmax(0, 1fr)` (elimina `+1px` overflow en `320x568`).
+  - **[P1]** Header en `768px–920px` compacta gaps/padding y oculta `@username__text` para evitar el recorte de `Salir`.
+  - **[P1]** `ProductsPage` añade `padding-right: 48px` y oculta `::-webkit-search-cancel-button` nativo.
+  - **[P1]** `<VerificationPanel key={product.id} />` evita fuga de estado entre productos cacheados.
+  - **[P1]** `.post-card__product` usa `flex-wrap: nowrap` con `.post-card__product-chevron` alineado a la derecha.
+  - **[P1]** Eliminados emojis `⚠️` residuales en `ErrorBoundary.tsx` y `guards.tsx`.
+  - **[P1]** `.verify-btn` y `.field__select` elevados a `min-height: 44px`.
+  - **[P2]** Corregido `var(--color-bad-text)` en `.compose-counter.is-limit`, eliminado `@keyframes like-pop` duplicado en `social.css`, actualizado selector `.alternative-row` en `motion.css` y eliminado `aria-label` contradictorio en `ComposePage`.
+- **Pendientes futuros documentados por el auditor:**
+  - Navegación con flechas / roving `tabIndex` en `role="radiogroup"` de `ComposePage`.
+  - Reemplazo de tokens fallback en `analyze-products.css` por variables `--color-*` y ocultamiento de etiquetas internas (`curated_oms_fao`).
+  - Selector buscable de producto principal en `ComposePage`, toast de feedback, lightbox de imágenes y análisis por código de barras sin foto.
+  - Endpoint de resumen de verificación (`confirms_count`, `disputes_count`, `user_verdict`) en `GET /products/:id`.
+  - Suite E2E automatizada con Playwright + ESLint (`jsx-a11y`) + Stylelint.
+- **Skill local creada:** `.agents/skills/ui-craft-and-audit/SKILL.md` consolida la metodología, antipatrones, métricas M1–M6 y bucle de auditoría estricta.
