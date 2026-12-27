@@ -1,6 +1,6 @@
 # Plan de Arquitectura AWS Serverless Costo Cero — IsFitNess
 
-- **Estado:** `aprobado`
+- **Estado:** `terminado`
 - **Última actualización:** `2026-12-27`
 - **Rama prevista (Conventional Branch):** `feat/aws-serverless-dynamodb-zero-cost`
 
