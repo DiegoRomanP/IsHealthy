@@ -56,6 +56,14 @@ class Settings(BaseSettings):
     s3_secret_key: str = "minioadmin"
     s3_bucket: str = "isfitness-media"
 
+    db_backend: str = "postgres"
+    dynamodb_table: str = "isfitness"
+    dynamodb_endpoint: str = ""
+    aws_region: str = "us-east-1"
+    cloudfront_domain: str = ""
+    sqs_queue_url: str = ""
+    analysis_cloud_timeout_s: float = 6.0
+
 
 @lru_cache
 def get_settings() -> Settings:

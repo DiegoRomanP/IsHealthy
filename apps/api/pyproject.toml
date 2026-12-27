@@ -25,6 +25,10 @@ dependencies = [
 ocr = [
     "isfitness-ocr-worker[onnx]",
 ]
+aws = [
+    "boto3>=1.35.0",
+    "mangum>=0.19.0",
+]
 
 [tool.uv.sources]
 isfitness-ocr-worker = { path = "../ocr-worker", editable = true }

@@ -32,9 +32,13 @@ from isfitness.infrastructure.cache.redis_client import get_redis_client
 logger = logging.getLogger("isfitness.rate_limit")
 
 _WINDOW_SECONDS = 3600
-_ANALYSIS_LIMIT_PER_HOUR = 10  # .docs/backend/api.md §9: 10 análisis/hora por usuario
-_AUTH_LIMIT_PER_HOUR = 30  # .docs/backend/api.md: register+login 30/hora por IP
+_ANALYSIS_LIMIT_PER_HOUR = 10
+_AUTH_LIMIT_PER_HOUR = 30
+_IMAGE_LIMIT_PER_HOUR = 20
+_POST_LIMIT_PER_HOUR = 30
+_COMMENT_LIMIT_PER_HOUR = 60
 _AUTH_PATHS = frozenset({"/api/v1/auth/register", "/api/v1/auth/login"})
+_IMAGE_PATHS = frozenset({"/api/v1/images", "/api/v1/images/presign"})
 
 
 def _header(scope: Scope, name: bytes) -> str | None:
@@ -84,6 +88,27 @@ class RateLimitMiddleware:
             if not allowed:
                 limited = self._limited_response(
                     "Límite de 30 peticiones de autenticación por hora alcanzado."
+                )
+        elif method == "POST" and path in _IMAGE_PATHS:
+            identity = self._bearer_user_id(scope) or self._client_ip(scope)
+            allowed = await self._allow("image", identity, _IMAGE_LIMIT_PER_HOUR)
+            if not allowed:
+                limited = self._limited_response(
+                    "Límite de 20 subidas de imagen por hora alcanzado."
+                )
+        elif method == "POST" and path == "/api/v1/posts":
+            identity = self._bearer_user_id(scope) or self._client_ip(scope)
+            allowed = await self._allow("post", identity, _POST_LIMIT_PER_HOUR)
+            if not allowed:
+                limited = self._limited_response(
+                    "Límite de 30 publicaciones por hora alcanzado."
+                )
+        elif method == "POST" and path.startswith("/api/v1/posts/") and path.endswith("/comments"):
+            identity = self._bearer_user_id(scope) or self._client_ip(scope)
+            allowed = await self._allow("comment", identity, _COMMENT_LIMIT_PER_HOUR)
+            if not allowed:
+                limited = self._limited_response(
+                    "Límite de 60 comentarios por hora alcanzado."
                 )
 
         if limited is not None:
