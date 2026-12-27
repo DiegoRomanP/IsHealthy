@@ -251,6 +251,7 @@ export default function ComposePage(): JSX.Element {
               Alternativa más saludable (opcional)
             </label>
             <Input
+              label="Buscar alternativa"
               type="search"
               placeholder="Filtrar alternativas por nombre o marca…"
               value={altFilter}
