@@ -93,7 +93,8 @@ describe('FeedPage filters', () => {
     await waitFor(() => {
       expect(screen.getByText('Ojo con este arroz falso integral.')).not.toBeNull();
     });
-    expect(screen.getByRole('tab', { name: 'Todas' })).not.toBeNull();
+    expect(screen.getByRole('tab', { name: 'Todos' })).not.toBeNull();
+    expect(screen.getByRole('tab', { name: 'Descubrimientos' })).not.toBeNull();
     expect(screen.getByRole('tab', { name: 'Alertas' })).not.toBeNull();
     expect(screen.getByRole('tab', { name: 'Engañosos' })).not.toBeNull();
     expect(screen.getByRole('tab', { name: 'Alternativas' })).not.toBeNull();

@@ -4,7 +4,7 @@ import { api } from '../../services/api';
 import { errorMessage } from '../../services/backend';
 import { fieldErrors } from '../../lib/forms';
 import { useAuth } from '../../hooks/useAuth';
-import { Button, Card, Input } from '../../components/ui';
+import { Button, Card, Icon, Input } from '../../components/ui';
 import { registerFormSchema } from './schemas';
 
 export default function RegisterPage(): JSX.Element {
@@ -46,7 +46,10 @@ export default function RegisterPage(): JSX.Element {
   return (
     <main className="auth-page">
       <Card className="auth-card">
-        <h1 className="auth-title">🥗 IsFitNess</h1>
+        <h1 className="auth-title">
+          <Icon name="brand" size={28} />
+          <span>IsFitNess</span>
+        </h1>
         <p className="auth-subtitle">Crea tu cuenta</p>
         <form onSubmit={handleSubmit} noValidate>
           <Input

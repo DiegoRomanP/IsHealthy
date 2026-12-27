@@ -4,7 +4,7 @@ import { api, IS_MOCK } from '../../services/api';
 import { errorMessage } from '../../services/backend';
 import { fieldErrors } from '../../lib/forms';
 import { useAuth } from '../../hooks/useAuth';
-import { Button, Card, Input } from '../../components/ui';
+import { Button, Card, Icon, Input } from '../../components/ui';
 import { loginFormSchema } from './schemas';
 
 export default function LoginPage(): JSX.Element {
@@ -44,7 +44,10 @@ export default function LoginPage(): JSX.Element {
   return (
     <main className="auth-page">
       <Card className="auth-card">
-        <h1 className="auth-title">🥗 IsFitNess</h1>
+        <h1 className="auth-title">
+          <Icon name="brand" size={28} />
+          <span>IsFitNess</span>
+        </h1>
         <p className="auth-subtitle">¿Qué tan saludable es lo que comes?</p>
         <form onSubmit={handleSubmit} noValidate>
           <Input
@@ -77,9 +80,25 @@ export default function LoginPage(): JSX.Element {
           ¿No tienes cuenta? <Link to="/register">Regístrate</Link>
         </p>
         {IS_MOCK ? (
-          <p className="auth-hint">
-            Demo: usa cualquier email y contraseña (mín. 8), o ana@ejemplo.com / S3creta!2026
-          </p>
+          <div className="auth-demo">
+            <p className="auth-hint">
+              Demo: usa cualquier email y contraseña (mín. 8), o ana@ejemplo.com / S3creta!2026
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="btn--block"
+              onClick={() => {
+                setEmail('ana@ejemplo.com');
+                setPassword('S3creta!2026');
+                setErrors({});
+                setFormError(null);
+              }}
+            >
+              Usar cuenta demo
+            </Button>
+          </div>
         ) : null}
       </Card>
     </main>

@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent } from 'react';
+import { Icon, type IconName } from '../../components/ui';
 import type { PostType } from '../../services/schemas';
 
 export type FeedFilterValue = PostType | 'all';
@@ -6,14 +7,16 @@ export type FeedFilterValue = PostType | 'all';
 interface FilterOption {
   value: FeedFilterValue;
   label: string;
+  icon: IconName;
 }
 
 const FILTER_OPTIONS: readonly FilterOption[] = [
-  { value: 'all', label: 'Todas' },
-  { value: 'warning', label: 'Alertas' },
-  { value: 'misleading_claim', label: 'Engañosos' },
-  { value: 'alternative', label: 'Alternativas' },
-  { value: 'review', label: 'Reseñas' },
+  { value: 'all', label: 'Todos', icon: 'home' },
+  { value: 'discovery', label: 'Descubrimientos', icon: 'sparkles' },
+  { value: 'warning', label: 'Alertas', icon: 'alert-triangle' },
+  { value: 'misleading_claim', label: 'Engañosos', icon: 'shield-alert' },
+  { value: 'alternative', label: 'Alternativas', icon: 'check' },
+  { value: 'review', label: 'Reseñas', icon: 'message' },
 ];
 
 interface FeedFiltersProps {
@@ -56,7 +59,8 @@ export default function FeedFilters({ value, onChange }: FeedFiltersProps): JSX.
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => handleKeyDown(event, index)}
           >
-            {option.label}
+            <Icon name={option.icon} size={16} />
+            <span>{option.label}</span>
           </button>
         );
       })}
