@@ -186,29 +186,30 @@ describe('ComposePage', () => {
 
   it('permite navegar el radiogroup de tipo de publicación con teclado', () => {
     renderCompose();
-    const discovery = screen.getByRole('radio', { name: 'Descubrimiento' });
-    const warning = screen.getByRole('radio', { name: 'Advertencia' });
-    const review = screen.getByRole('radio', { name: 'Reseña' });
+    const radios = screen.getAllByRole('radio');
+    const first = radios[0];
+    const second = radios[1];
+    const last = radios[radios.length - 1];
 
-    expect(discovery.getAttribute('aria-checked')).toBe('true');
-    expect(discovery.getAttribute('tabindex')).toBe('0');
-    expect(warning.getAttribute('tabindex')).toBe('-1');
+    expect(first.getAttribute('aria-checked')).toBe('true');
+    expect(first.getAttribute('tabindex')).toBe('0');
+    expect(second.getAttribute('tabindex')).toBe('-1');
 
-    fireEvent.keyDown(discovery, { key: 'ArrowRight' });
-    expect(warning.getAttribute('aria-checked')).toBe('true');
-    expect(warning.getAttribute('tabindex')).toBe('0');
-    expect(document.activeElement).toBe(warning);
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(second.getAttribute('aria-checked')).toBe('true');
+    expect(second.getAttribute('tabindex')).toBe('0');
+    expect(document.activeElement).toBe(second);
 
-    fireEvent.keyDown(warning, { key: 'End' });
-    expect(review.getAttribute('aria-checked')).toBe('true');
-    expect(document.activeElement).toBe(review);
+    fireEvent.keyDown(second, { key: 'End' });
+    expect(last.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(last);
 
-    fireEvent.keyDown(review, { key: 'Home' });
-    expect(discovery.getAttribute('aria-checked')).toBe('true');
-    expect(document.activeElement).toBe(discovery);
+    fireEvent.keyDown(last, { key: 'Home' });
+    expect(first.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(first);
 
-    fireEvent.keyDown(discovery, { key: 'ArrowLeft' });
-    expect(review.getAttribute('aria-checked')).toBe('true');
-    expect(document.activeElement).toBe(review);
+    fireEvent.keyDown(first, { key: 'ArrowLeft' });
+    expect(last.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(last);
   });
 });

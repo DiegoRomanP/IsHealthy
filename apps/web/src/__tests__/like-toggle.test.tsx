@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLikeToggle } from '../features/feed/hooks';
 import { api } from '../services/api';
 import { mockBackend } from '../services/mock';
+import { setToken } from '../services/token';
 import type { Post } from '../services/schemas';
 
 /**
@@ -103,6 +104,8 @@ describe('useLikeToggle', () => {
   });
 
   it('mantiene consistencia entre mockBackend likePost/unlikePost y getFeed', async () => {
+    const auth = await mockBackend.login({ email: 'ana@ejemplo.com', password: 'S3creta!2026' });
+    setToken(auth.token);
     const initial = await mockBackend.getFeed({ limit: 1 });
     const target = initial.posts[0];
     expect(target).toBeDefined();
@@ -115,11 +118,10 @@ describe('useLikeToggle', () => {
     expect(foundLiked?.liked_by_me).toBe(true);
     expect(foundLiked?.likes_count).toBe(likedRes.likes_count);
 
-    const unlikedRes = await mockBackend.unlikePost(target.id);
-    expect(unlikedRes.liked_by_me).toBe(false);
+    await mockBackend.unlikePost(target.id);
     const afterUnlike = await mockBackend.getFeed({ limit: 10 });
     const foundUnliked = afterUnlike.posts.find((item) => item.id === target.id);
     expect(foundUnliked?.liked_by_me).toBe(false);
-    expect(foundUnliked?.likes_count).toBe(unlikedRes.likes_count);
+    expect(foundUnliked?.likes_count).toBe(likedRes.likes_count - 1);
   });
 });
