@@ -1,4 +1,11 @@
-import { useEffect, useId, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../services/api';
@@ -14,15 +21,17 @@ import {
 import { POST_TYPE_LABELS } from '../../lib/badges';
 import { firstIssueMessage, safeParse } from '../../lib/forms';
 import { compressToWebP } from '../../lib/image';
-import { Button, Card, ScoreBadge, Textarea } from '../../components/ui';
+import { Button, Card, Icon, Input, ScoreBadge, Textarea, type IconName } from '../../components/ui';
 
-const POST_TYPE_OPTIONS: readonly PostType[] = [
-  'discovery',
-  'warning',
-  'misleading_claim',
-  'alternative',
-  'review',
+const POST_TYPE_OPTIONS: readonly { value: PostType; icon: IconName }[] = [
+  { value: 'discovery', icon: 'sparkles' },
+  { value: 'warning', icon: 'alert-triangle' },
+  { value: 'misleading_claim', icon: 'shield-alert' },
+  { value: 'alternative', icon: 'check' },
+  { value: 'review', icon: 'message' },
 ];
+
+const MAX_CONTENT_LENGTH = 2000;
 
 function readProductRef(state: unknown): ProductRef | null {
   if (typeof state !== 'object' || state === null) return null;
@@ -38,18 +47,20 @@ export default function ComposePage(): JSX.Element {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const postTypeId = useId();
   const altProductId = useId();
+  const fileInputId = useId();
 
   const [selectedProduct, setSelectedProduct] = useState<ProductRef | null>(() =>
     readProductRef(location.state),
   );
   const [postType, setPostType] = useState<PostType>(() => readPostType(location.state));
   const [alternativeId, setAlternativeId] = useState('');
+  const [altFilter, setAltFilter] = useState('');
   const [content, setContent] = useState('');
   const [image, setImage] = useState<Blob | null>(null);
   const [uploadedImageId, setUploadedImageId] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -82,13 +93,35 @@ export default function ComposePage(): JSX.Element {
     setImage(nextImage);
   }
 
-  function handleFile(event: ChangeEvent<HTMLInputElement>): void {
-    const file = event.target.files?.[0];
-    event.target.value = '';
+  function processFile(file: File | undefined): void {
     if (file === undefined) return;
+    if (!file.type.startsWith('image/')) return;
     compressToWebP(file)
       .then(applyImage)
       .catch(() => applyImage(file));
+  }
+
+  function handleFile(event: ChangeEvent<HTMLInputElement>): void {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    processFile(file);
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>): void {
+    event.preventDefault();
+    setDragActive(true);
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>): void {
+    event.preventDefault();
+    setDragActive(false);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>): void {
+    event.preventDefault();
+    setDragActive(false);
+    const file = event.dataTransfer.files?.[0];
+    processFile(file);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -140,9 +173,13 @@ export default function ComposePage(): JSX.Element {
   const shownError =
     formError ?? (createPost.isError ? errorMessage(createPost.error) : null);
   const canPublish = content.trim() !== '' || image !== null || selectedProduct !== null;
-  const candidateAlternatives = (productsQuery.data?.products ?? []).filter(
-    (item) => item.id !== selectedProduct?.id,
-  );
+  const normalizedFilter = altFilter.trim().toLowerCase();
+  const candidateAlternatives = (productsQuery.data?.products ?? []).filter((item) => {
+    if (item.id === selectedProduct?.id) return false;
+    if (normalizedFilter === '') return true;
+    const haystack = `${item.name} ${item.brand ?? ''}`.toLowerCase();
+    return haystack.includes(normalizedFilter);
+  });
 
   return (
     <>
@@ -151,34 +188,43 @@ export default function ComposePage(): JSX.Element {
       </div>
       <Card className="compose-form">
         <form onSubmit={handleSubmit} noValidate>
-          <div className="field">
-            <label className="field__label" htmlFor={postTypeId}>
-              Tipo de publicación
-            </label>
-            <select
-              id={postTypeId}
-              className="field__input field__select"
-              value={postType}
-              onChange={(event) => {
-                const parsed = safeParse(postTypeSchema, event.target.value);
-                if (parsed !== null) setPostType(parsed);
-              }}
+          <fieldset className="compose-type-fieldset">
+            <legend className="field__label">Tipo de publicación</legend>
+            <div className="compose-type-chips" role="radiogroup" aria-label="Tipo de publicación">
+              {POST_TYPE_OPTIONS.map((option) => {
+                const selected = option.value === postType;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`compose-type-chip ${selected ? 'is-active' : ''}`.trim()}
+                    onClick={() => setPostType(option.value)}
+                  >
+                    <Icon name={option.icon} size={16} />
+                    <span>{POST_TYPE_LABELS[option.value]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+          <div className="compose-content-group">
+            <Textarea
+              label="¿Qué quieres compartir?"
+              rows={4}
+              maxLength={MAX_CONTENT_LENGTH}
+              placeholder="Cuéntale a la comunidad…"
+              value={content}
+              onChange={(event) => setContent(event.target.value)}
+            />
+            <span
+              className={`compose-counter ${content.length >= MAX_CONTENT_LENGTH ? 'is-limit' : ''}`.trim()}
+              aria-live="polite"
             >
-              {POST_TYPE_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {POST_TYPE_LABELS[option]}
-                </option>
-              ))}
-            </select>
+              {content.length} / {MAX_CONTENT_LENGTH}
+            </span>
           </div>
-          <Textarea
-            label="¿Qué quieres compartir?"
-            rows={4}
-            maxLength={2000}
-            placeholder="Cuéntale a la comunidad…"
-            value={content}
-            onChange={(event) => setContent(event.target.value)}
-          />
           {selectedProduct !== null ? (
             <div className="product-chip">
               <ScoreBadge
@@ -196,7 +242,7 @@ export default function ComposePage(): JSX.Element {
                 aria-label="Quitar producto"
                 onClick={() => setSelectedProduct(null)}
               >
-                ✕
+                <Icon name="x" size={16} />
               </button>
             </div>
           ) : null}
@@ -204,6 +250,13 @@ export default function ComposePage(): JSX.Element {
             <label className="field__label" htmlFor={altProductId}>
               Alternativa más saludable (opcional)
             </label>
+            <Input
+              type="search"
+              placeholder="Filtrar alternativas por nombre o marca…"
+              value={altFilter}
+              onChange={(event) => setAltFilter(event.target.value)}
+              aria-label="Filtrar alternativa más saludable"
+            />
             <select
               id={altProductId}
               className="field__input field__select"
@@ -220,29 +273,48 @@ export default function ComposePage(): JSX.Element {
               ))}
             </select>
           </div>
-          <div className="compose-media">
-            <label className="btn btn--secondary btn--sm">
-              📷 {image === null ? 'Agregar imagen' : 'Cambiar imagen'}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                capture="environment"
-                className="visually-hidden"
-                onChange={handleFile}
-              />
-            </label>
+          <div
+            className={`compose-dropzone ${dragActive ? 'is-dragging' : ''}`.trim()}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+          >
+            <input
+              id={fileInputId}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              className="visually-hidden"
+              onChange={handleFile}
+            />
             {previewUrl !== null ? (
               <div className="compose-preview">
                 <img src={previewUrl} alt="Imagen seleccionada" />
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm"
-                  onClick={() => applyImage(null)}
-                >
-                  Quitar
-                </button>
+                <div className="compose-preview__actions">
+                  <label htmlFor={fileInputId} className="btn btn--secondary btn--sm">
+                    <Icon name="camera" size={16} />
+                    <span>Cambiar imagen</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm compose-preview__remove"
+                    aria-label="Quitar imagen"
+                    onClick={() => applyImage(null)}
+                  >
+                    <Icon name="trash" size={16} />
+                    <span>Quitar</span>
+                  </button>
+                </div>
               </div>
-            ) : null}
+            ) : (
+              <label htmlFor={fileInputId} className="compose-dropzone__label">
+                <Icon name="upload" size={24} />
+                <span className="compose-dropzone__title">
+                  Arrastra una imagen o haz clic para subir
+                </span>
+                <span className="compose-dropzone__hint">JPEG, PNG o WebP</span>
+              </label>
+            )}
           </div>
           {shownError !== null ? (
             <p className="form-error" role="alert">

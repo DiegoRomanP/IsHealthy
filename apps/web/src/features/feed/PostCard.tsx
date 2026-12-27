@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Avatar, ScoreBadge } from '../../components/ui';
+import { Avatar, Icon, ScoreBadge } from '../../components/ui';
 import { POST_TYPE_LABELS, POST_TYPE_TONES } from '../../lib/badges';
 import { timeAgo } from '../../lib/format';
 import { getImageUrl } from '../../services/api';
@@ -42,7 +42,7 @@ export default function PostCard({
         <img className="post-card__image" src={imageUrl} alt="" loading="lazy" />
       ) : post.image_id !== null ? (
         <div className="post-card__image post-card__image--placeholder" aria-hidden="true">
-          📷
+          <Icon name="camera" size={28} />
         </div>
       ) : null}
       {post.product !== null ? (
@@ -56,6 +56,7 @@ export default function PostCard({
             {post.product.name}
             {post.product.brand !== null ? ` · ${post.product.brand}` : ''}
           </span>
+          <Icon name="chevron-right" size={16} className="post-card__product-chevron" />
         </Link>
       ) : null}
       {post.alternative_product != null ? (
@@ -77,32 +78,35 @@ export default function PostCard({
                 ? ` · ${post.alternative_product.brand}`
                 : ''}
             </span>
+            <Icon name="chevron-right" size={16} className="post-card__product-chevron" />
           </div>
         </Link>
       ) : null}
       <footer className="post-card__actions">
         <button
           type="button"
-          className={`action-btn ${post.liked_by_me ? 'is-liked' : ''}`.trim()}
+          className={`action-btn ${post.liked_by_me ? 'is-liked action-btn--liked' : ''}`.trim()}
           aria-pressed={post.liked_by_me}
           aria-label={post.liked_by_me ? 'Quitar me gusta' : 'Me gusta'}
           disabled={pendingPostId === post.id}
           onClick={() => toggleLike(post)}
         >
-          {post.liked_by_me ? '❤️' : '🤍'} {post.likes_count}
+          <Icon name="heart" size={18} filled={post.liked_by_me} />
+          <span>{post.likes_count}</span>
         </button>
-        <Link className="action-btn" to={`/posts/${post.id}`}>
-          💬 {post.comments_count}
+        <Link className="action-btn" to={`/posts/${post.id}`} aria-label={`${post.comments_count} comentarios`}>
+          <Icon name="message" size={18} />
+          <span>{post.comments_count}</span>
         </Link>
         {onDelete !== undefined ? (
           <button
             type="button"
-            className="action-btn action-btn--danger"
+            className="action-btn action-btn--danger post-card__delete"
             aria-label="Eliminar publicación"
             disabled={deletePending}
             onClick={() => onDelete(post)}
           >
-            🗑️
+            <Icon name="trash" size={18} />
           </button>
         ) : null}
       </footer>

@@ -7,7 +7,17 @@ import type { Post } from '../../services/schemas';
 import { useAuth } from '../../hooks/useAuth';
 import { useInView } from '../../hooks/useInView';
 import { timeAgo } from '../../lib/format';
-import { Avatar, Button, EmptyState, PageSpinner, Spinner, Textarea } from '../../components/ui';
+import {
+  Avatar,
+  Button,
+  ConfirmDialog,
+  DetailSkeleton,
+  EmptyState,
+  Icon,
+  PageSpinner,
+  Spinner,
+  Textarea,
+} from '../../components/ui';
 import PostCard from '../feed/PostCard';
 import { useDeletePost } from '../feed/hooks';
 import { useComments, useCreateComment } from './hooks';
@@ -33,6 +43,7 @@ function PostDetail({ postId }: { postId: string }): JSX.Element {
   const createComment = useCreateComment(postId);
   const deletePost = useDeletePost();
   const [text, setText] = useState('');
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const sentinelRef = useInView<HTMLDivElement>(() => {
     if (commentsQuery.hasNextPage && !commentsQuery.isFetchingNextPage) {
@@ -44,22 +55,32 @@ function PostDetail({ postId }: { postId: string }): JSX.Element {
     event.preventDefault();
     const content = text.trim();
     if (content === '') return;
-    // El textarea solo se limpia cuando el servidor confirma el comentario.
     createComment.mutate(content, { onSuccess: () => setText('') });
   }
 
-  function handleDelete(target: Post): void {
-    if (!window.confirm('¿Eliminar esta publicación? Esta acción no se puede deshacer.')) return;
-    deletePost.mutate(target.id, { onSuccess: () => navigate('/', { replace: true }) });
+  function handleRequestDelete(_target: Post): void {
+    setConfirmDeleteOpen(true);
+  }
+
+  function handleConfirmDelete(): void {
+    const targetId = postQuery.data?.post.id;
+    if (targetId === undefined) return;
+    deletePost.mutate(targetId, {
+      onSuccess: () => {
+        setConfirmDeleteOpen(false);
+        navigate('/', { replace: true });
+      },
+      onError: () => setConfirmDeleteOpen(false),
+    });
   }
 
   if (postQuery.isPending) {
-    return <PageSpinner label="Cargando publicación…" />;
+    return <DetailSkeleton />;
   }
   if (postQuery.isError) {
     return (
       <EmptyState
-        emoji="🔍"
+        icon="search"
         title="No encontramos esa publicación"
         description={errorMessage(postQuery.error)}
         action={
@@ -78,7 +99,8 @@ function PostDetail({ postId }: { postId: string }): JSX.Element {
     <>
       <div className="page-header">
         <Link to="/" className="page-back">
-          ← Volver
+          <Icon name="arrow-left" size={18} />
+          <span>Volver</span>
         </Link>
         <h1 className="page-title">Publicación</h1>
       </div>
@@ -89,7 +111,7 @@ function PostDetail({ postId }: { postId: string }): JSX.Element {
       ) : null}
       <PostCard
         post={post}
-        onDelete={user?.id === post.user.id ? handleDelete : undefined}
+        onDelete={user?.id === post.user.id ? handleRequestDelete : undefined}
         deletePending={deletePost.isPending && deletePost.variables === post.id}
       />
       <section className="comments" aria-label="Comentarios">
@@ -117,13 +139,13 @@ function PostDetail({ postId }: { postId: string }): JSX.Element {
         ) : comments.length === 0 ? (
           commentsQuery.isError ? (
             <EmptyState
-              emoji="⚠️"
+              icon="alert-triangle"
               title="No se pudieron cargar los comentarios"
               description={errorMessage(commentsQuery.error)}
               action={<Button onClick={() => void commentsQuery.refetch()}>Reintentar</Button>}
             />
           ) : (
-            <EmptyState emoji="💬" title="Sin comentarios" description="¡Sé el primero en comentar!" />
+            <EmptyState icon="message" title="Sin comentarios" description="¡Sé el primero en comentar!" />
           )
         ) : (
           <>
@@ -157,6 +179,16 @@ function PostDetail({ postId }: { postId: string }): JSX.Element {
           </div>
         ) : null}
       </section>
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title="Eliminar publicación"
+        description="¿Eliminar esta publicación? Esta acción no se puede deshacer."
+        confirmLabel="Eliminar"
+        variant="danger"
+        loading={deletePost.isPending}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
     </>
   );
 }

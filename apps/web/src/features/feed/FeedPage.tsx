@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, EmptyState, PageSpinner, Spinner } from '../../components/ui';
+import {
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  Icon,
+  PostCardSkeleton,
+  Spinner,
+} from '../../components/ui';
 import { useAuth } from '../../hooks/useAuth';
 import { useInView } from '../../hooks/useInView';
 import { errorMessage } from '../../services/backend';
@@ -11,14 +18,18 @@ import PostCard from './PostCard';
 
 export default function FeedPage(): JSX.Element {
   const [filter, setFilter] = useState<FeedFilterValue>('all');
+  const [pendingDelete, setPendingDelete] = useState<Post | null>(null);
   const postType = filter === 'all' ? undefined : filter;
   const feed = useFeed(postType);
   const { user } = useAuth();
   const deletePost = useDeletePost();
 
-  function handleDelete(post: Post): void {
-    if (!window.confirm('¿Eliminar esta publicación? Esta acción no se puede deshacer.')) return;
-    deletePost.mutate(post.id);
+  function handleConfirmDelete(): void {
+    if (pendingDelete === null) return;
+    const targetId = pendingDelete.id;
+    deletePost.mutate(targetId, {
+      onSettled: () => setPendingDelete(null),
+    });
   }
 
   const posts = feed.data?.pages.flatMap((page) => page.posts) ?? [];
@@ -34,7 +45,8 @@ export default function FeedPage(): JSX.Element {
       <div className="page-header">
         <h1 className="page-title">Feed</h1>
         <Link to="/compose" className="btn btn--primary btn--sm">
-          ＋ Publicar
+          <Icon name="plus-square" size={16} />
+          <span>Publicar</span>
         </Link>
       </div>
       <FeedFilters value={filter} onChange={setFilter} />
@@ -44,17 +56,21 @@ export default function FeedPage(): JSX.Element {
         </p>
       ) : null}
       {feed.isPending ? (
-        <PageSpinner label="Cargando feed…" />
+        <div className="feed-grid" aria-busy="true" aria-label="Cargando publicaciones">
+          <PostCardSkeleton />
+          <PostCardSkeleton />
+          <PostCardSkeleton />
+        </div>
       ) : feed.isError ? (
         <EmptyState
-          emoji="⚠️"
+          icon="alert-triangle"
           title="No se pudo cargar el feed"
           description={errorMessage(feed.error)}
           action={<Button onClick={() => void feed.refetch()}>Reintentar</Button>}
         />
       ) : posts.length === 0 ? (
         <EmptyState
-          emoji="🥗"
+          icon="sparkles"
           title={
             filter === 'all'
               ? 'Aún no hay publicaciones'
@@ -68,7 +84,7 @@ export default function FeedPage(): JSX.Element {
               </Link>
             ) : (
               <Button variant="secondary" size="sm" onClick={() => setFilter('all')}>
-                Ver todas
+                Ver todos
               </Button>
             )
           }
@@ -80,7 +96,7 @@ export default function FeedPage(): JSX.Element {
               <PostCard
                 key={post.id}
                 post={post}
-                onDelete={user?.id === post.user.id ? handleDelete : undefined}
+                onDelete={user?.id === post.user.id ? setPendingDelete : undefined}
                 deletePending={deletePost.isPending && deletePost.variables === post.id}
               />
             ))}
@@ -92,6 +108,16 @@ export default function FeedPage(): JSX.Element {
           ) : null}
         </>
       )}
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Eliminar publicación"
+        description="¿Eliminar esta publicación? Esta acción no se puede deshacer."
+        confirmLabel="Eliminar"
+        variant="danger"
+        loading={deletePost.isPending}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </>
   );
 }

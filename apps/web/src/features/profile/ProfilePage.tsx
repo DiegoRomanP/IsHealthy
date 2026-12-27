@@ -3,13 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import { errorMessage } from '../../services/backend';
 import { useAuth } from '../../hooks/useAuth';
-import { Avatar, Card, PageSpinner } from '../../components/ui';
+import { Avatar, Card, Icon, PageSpinner } from '../../components/ui';
 
-/**
- * Perfil del usuario autenticado. Refresca GET /auth/me (query ['me']) y
- * muestra usuario, email y fecha de alta. "Mis publicaciones" queda fuera
- * porque GET /feed no admite filtro por usuario en el contrato v1.
- */
 export default function ProfilePage(): JSX.Element {
   const { user: sessionUser } = useAuth();
   const meQuery = useQuery({
@@ -45,7 +40,7 @@ export default function ProfilePage(): JSX.Element {
       <Card className="profile-card">
         <div className="profile-card__header">
           <Avatar username={user.username} size="md" />
-          <div>
+          <div className="profile-card__identity">
             <h2 className="profile-card__username">@{user.username}</h2>
             <p className="muted">Miembro desde {createdLabel}</p>
           </div>
@@ -60,12 +55,14 @@ export default function ProfilePage(): JSX.Element {
             <dd>{user.username}</dd>
           </div>
         </dl>
-        <div className="analyze-actions">
+        <div className="profile-actions">
           <Link to="/" className="btn btn--secondary btn--sm">
-            Volver al feed
+            <Icon name="arrow-left" size={16} />
+            <span>Volver al feed</span>
           </Link>
           <Link to="/products" className="btn btn--ghost btn--sm">
-            Buscar productos
+            <Icon name="search" size={16} />
+            <span>Buscar productos</span>
           </Link>
         </div>
       </Card>

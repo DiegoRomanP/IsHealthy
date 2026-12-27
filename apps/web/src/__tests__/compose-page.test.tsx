@@ -158,8 +158,8 @@ describe('ComposePage', () => {
       post_type: 'misleading_claim',
     });
 
-    const typeSelect = screen.getByLabelText('Tipo de publicación') as HTMLSelectElement;
-    expect(typeSelect.value).toBe('misleading_claim');
+    const misleadingChip = screen.getByRole('radio', { name: 'Engañoso' });
+    expect(misleadingChip.getAttribute('aria-checked')).toBe('true');
 
     await waitFor(() => {
       expect(screen.getByText(/Arroz Integral Orgánico 100%/)).not.toBeNull();
