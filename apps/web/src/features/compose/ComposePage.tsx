@@ -89,6 +89,7 @@ export default function ComposePage(): JSX.Element {
     mutationFn: (input: CreatePostRequest) => api.createPost(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['feed'] });
+      void queryClient.invalidateQueries({ queryKey: ['profile-posts'] });
       navigate('/', { replace: true, state: { toast: 'Publicación creada' } });
     },
   });

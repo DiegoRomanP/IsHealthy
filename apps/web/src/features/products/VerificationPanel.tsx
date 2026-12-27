@@ -36,9 +36,8 @@ export default function VerificationPanel({
   const [hasVoted, setHasVoted] = useState(false);
 
   useEffect(() => {
-    setHasVoted(false);
     setSummary((prev) => ({ ...prev, status: initialStatus }));
-  }, [initialStatus, productId]);
+  }, [initialStatus]);
 
   const verify = useMutation({
     mutationFn: (verdict: VerificationVerdict) => api.verifyProduct(productId, { verdict }),

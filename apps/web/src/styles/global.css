@@ -109,7 +109,7 @@ h3 {
 }
 
 .app-nav__link.active {
-  color: var(--color-primary-strong);
+  color: var(--color-ok-text);
   background: var(--color-ok-soft);
 }
 
@@ -1787,7 +1787,7 @@ h3 {
   }
 
   .feed-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .nutrition-grid {
@@ -1815,7 +1815,7 @@ h3 {
 
 @media (min-width: 1024px) {
   .feed-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .app-main {
@@ -2159,10 +2159,6 @@ h3 {
   background: #0f6b32;
 }
 
-.feed-grid {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 .post-card__product {
   flex-wrap: nowrap;
 }
@@ -2190,6 +2186,8 @@ h3 {
 
   .app-username {
     padding: 4px;
+    min-width: 44px;
+    justify-content: center;
     max-width: 44px;
   }
 

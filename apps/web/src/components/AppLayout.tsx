@@ -42,7 +42,7 @@ export function AppLayout(): JSX.Element {
           </nav>
           <div className="app-user">
             {user !== null ? (
-              <Link to="/profile" className="app-username" aria-label="Ver perfil">
+              <Link to="/profile" className="app-username" aria-label={`Ver perfil de @${user.username}`}>
                 <Avatar username={user.username} size="sm" />
                 <span className="app-username__text">@{user.username}</span>
               </Link>

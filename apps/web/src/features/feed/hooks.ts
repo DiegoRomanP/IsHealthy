@@ -134,6 +134,7 @@ export function useLikeToggle(postId?: string) {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['feed'] });
+      void queryClient.invalidateQueries({ queryKey: ['profile-posts'] });
     },
   });
 
@@ -189,6 +190,7 @@ export function useDeletePost() {
       if (error === null) {
         queryClient.removeQueries({ queryKey: ['post', postId] });
         void queryClient.invalidateQueries({ queryKey: ['feed'] });
+        void queryClient.invalidateQueries({ queryKey: ['profile-posts'] });
       }
     },
   });
