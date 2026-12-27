@@ -19,12 +19,14 @@ import {
   confirmVisualMatchRequestSchema,
   createCommentRequestSchema,
   createPostRequestSchema,
+  explainIngredientsRequestSchema,
   feedResponseSchema,
   imageUploadResponseSchema,
   likeResponseSchema,
   loginRequestSchema,
   meResponseSchema,
   postResponseSchema,
+  productExplanationSchema,
   productResponseSchema,
   productsResponseSchema,
   registerRequestSchema,
@@ -32,13 +34,17 @@ import {
   verifyProductRequestSchema,
 } from './schemas';
 import type {
+  AllergenAlert,
   Analysis,
   AnalysisJob,
   Classification,
   Comment,
+  IngredientExplanation,
   Nutrition,
+  NutritiousVerdict,
   Post,
   ProductDetail,
+  ProductExplanation,
   ProductRef,
   User,
   VerificationStatus,
@@ -1313,7 +1319,196 @@ export const mockBackend: ApiBackend = {
       .map(productRef);
     return alternativesResponseSchema.parse({ alternatives });
   },
+
+  async getProductExplanation(productId: string) {
+    await latency(60, 120);
+    requireMe();
+    const product = products.find((item) => item.id === productId);
+    if (!product) throw new ApiError(404, 'NOT_FOUND', 'Producto no encontrado');
+    const analysis = buildAnalysisForProduct(product);
+    return buildMockExplanation(
+      product.id,
+      product.name,
+      product.score,
+      analysis.ingredients.map((item) => item.name),
+    );
+  },
+
+  async explainIngredients(input) {
+    await latency(60, 120);
+    requireMe();
+    const data = parseRequest(explainIngredientsRequestSchema, input);
+    const matched = products.find(
+      (item) => item.name.toLowerCase() === data.product_name.toLowerCase(),
+    );
+    return buildMockExplanation(
+      matched?.id ?? null,
+      data.product_name,
+      matched?.score ?? 50,
+      data.ingredients,
+    );
+  },
 };
+
+function buildMockExplanation(
+  productId: string | null,
+  productName: string,
+  score: number,
+  ingredientNames: string[],
+): ProductExplanation {
+  const verdict: NutritiousVerdict =
+    score >= 70 ? 'nutritivo' : score >= 45 ? 'moderado' : 'poco_nutritivo';
+
+  const positiveFactors: string[] = [];
+  const negativeFactors: string[] = [];
+  const allergenAlerts: AllergenAlert[] = [];
+  const glutenTriggers: string[] = [];
+  const milkTriggers: string[] = [];
+
+  const ingredientExplanations: IngredientExplanation[] = ingredientNames.map((rawName) => {
+    const lower = rawName.toLowerCase();
+    if (lower.includes('trigo') || lower.includes('avena') || lower.includes('gluten')) {
+      glutenTriggers.push(rawName);
+    }
+    if (lower.includes('leche') || lower.includes('láct') || lower.includes('lact')) {
+      milkTriggers.push(rawName);
+    }
+    if (lower.includes('caramelo') || lower.includes('e-129') || lower.includes('e150d') || lower.includes('e102')) {
+      negativeFactors.push(`Contiene ${rawName}, un colorante artificial.`);
+      return {
+        raw_name: rawName,
+        canonical_name: lower,
+        kind: 'colorante',
+        is_nutritious: false,
+        nutritional_value: 'Sin aporte nutricional relevante.',
+        why_explanation: 'Colorante usado con fines estéticos en productos ultraprocesados.',
+        allergens: [],
+        allergy_precautions: [],
+        health_effects: 'Su consumo frecuente no aporta beneficios nutricionales.',
+        source: 'curated_efsa_codex',
+        known: true,
+      };
+    }
+    if (lower.includes('benzoato') || lower.includes('conserva')) {
+      negativeFactors.push(`Contiene ${rawName}, un conservante sintético.`);
+      return {
+        raw_name: rawName,
+        canonical_name: lower,
+        kind: 'conservante',
+        is_nutritious: false,
+        nutritional_value: 'Sin aporte nutricional.',
+        why_explanation: 'Conservante añadido para prolongar la vida útil en anaquel.',
+        allergens: [],
+        allergy_precautions: [],
+        health_effects: 'En exceso puede resultar irritante para personas sensibles.',
+        source: 'curated_efsa_codex',
+        known: true,
+      };
+    }
+    if (lower.includes('jarabe') || lower.includes('azúcar') || lower.includes('azucar')) {
+      negativeFactors.push(`Aporta azúcares añadidos (${rawName}).`);
+      return {
+        raw_name: rawName,
+        canonical_name: lower,
+        kind: 'riesgoso',
+        is_nutritious: false,
+        nutritional_value: 'Calorías rápidas sin fibra ni micronutrientes.',
+        why_explanation: 'Endulzante añadido que eleva rápidamente la glucemia.',
+        allergens: [],
+        allergy_precautions: [],
+        health_effects: 'Asociado a mayor riesgo metabólico cuando se consume en exceso.',
+        source: 'curated_oms_fao',
+        known: true,
+      };
+    }
+    if (lower.includes('palma')) {
+      negativeFactors.push(`Contiene ${rawName}, fuente de grasas saturadas.`);
+      return {
+        raw_name: rawName,
+        canonical_name: 'aceite de palma',
+        kind: 'ingrediente_culinario',
+        is_nutritious: false,
+        nutritional_value: 'Aporta principalmente grasas saturadas.',
+        why_explanation: 'Grasa vegetal frecuente en ultraprocesados por su textura y estabilidad.',
+        allergens: [],
+        allergy_precautions: [],
+        health_effects: 'Conviene moderar su consumo diario.',
+        source: 'curated_oms_fao',
+        known: true,
+      };
+    }
+    if (lower.includes('sal') || lower.includes('citrato de sodio')) {
+      return {
+        raw_name: rawName,
+        canonical_name: lower,
+        kind: 'ingrediente_culinario',
+        is_nutritious: null,
+        nutritional_value: 'Aporta sodio.',
+        why_explanation: 'Usado para potenciar sabor o regular acidez.',
+        allergens: [],
+        allergy_precautions: [],
+        health_effects: 'El exceso de sodio favorece la elevación de la presión arterial.',
+        source: 'curated_oms_fao',
+        known: true,
+      };
+    }
+    if (lower.includes('integral') || lower.includes('arándano') || lower.includes('cultivo')) {
+      positiveFactors.push(`Incluye ${rawName}, un ingrediente de buen valor nutricional.`);
+    }
+    return {
+      raw_name: rawName,
+      canonical_name: lower,
+      kind: 'alimento',
+      is_nutritious: true,
+      nutritional_value: 'Aporta energía y nutrientes propios del alimento base.',
+      why_explanation: 'Ingrediente reconocido dentro de la formulación del producto.',
+      allergens: lower.includes('leche') ? ['lacteos'] : lower.includes('trigo') ? ['gluten'] : [],
+      allergy_precautions: lower.includes('leche')
+        ? ['Evitar en caso de alergia a la proteína de la leche o intolerancia severa a la lactosa.']
+        : lower.includes('trigo')
+          ? ['Evitar en personas con enfermedad celíaca o sensibilidad al gluten.']
+          : [],
+      health_effects: 'Adecuado dentro de una alimentación equilibrada.',
+      source: 'curated_oms_fao',
+      known: true,
+    };
+  });
+
+  if (glutenTriggers.length > 0) {
+    allergenAlerts.push({
+      allergen: 'gluten',
+      label: 'Gluten',
+      triggered_by: glutenTriggers,
+      precautions: ['Evitar en personas con enfermedad celíaca o sensibilidad al gluten.'],
+    });
+  }
+  if (milkTriggers.length > 0) {
+    allergenAlerts.push({
+      allergen: 'lacteos',
+      label: 'Lácteos',
+      triggered_by: milkTriggers,
+      precautions: ['Evitar en caso de alergia a la leche o intolerancia a la lactosa.'],
+    });
+  }
+
+  const summary =
+    verdict === 'nutritivo'
+      ? `${productName} presenta un perfil nutritivo favorable con ingredientes simples y pocos aditivos.`
+      : verdict === 'moderado'
+        ? `${productName} tiene un perfil moderado: conviene revisar el tamaño de la porción y los ingredientes a vigilar.`
+        : `${productName} es poco nutritivo por la presencia de aditivos, colorantes o azúcares añadidos.`;
+
+  return productExplanationSchema.parse({
+    product_id: productId,
+    product_name: productName,
+    is_nutritious_verdict: verdict,
+    summary,
+    positive_factors: positiveFactors,
+    negative_factors: negativeFactors,
+    allergen_alerts: allergenAlerts,
+    ingredient_explanations: ingredientExplanations,
+  });
+}
 
 export function getMockImageUrl(imageId: string): string | null {
   return imageUrls.get(imageId) ?? null;

@@ -9,6 +9,7 @@ import type {
   ConfirmVisualMatchRequest,
   CreateCommentRequest,
   CreatePostRequest,
+  ExplainIngredientsRequest,
   FeedResponse,
   ImageUploadResponse,
   LikeResponse,
@@ -16,6 +17,7 @@ import type {
   MeResponse,
   PostResponse,
   PostType,
+  ProductExplanation,
   ProductResponse,
   ProductsResponse,
   RegisterRequest,
@@ -95,4 +97,6 @@ export interface ApiBackend {
   searchProducts(params: SearchParams): Promise<ProductsResponse>;
   verifyProduct(productId: string, input: VerifyProductRequest): Promise<VerificationSummary>;
   getProductAlternatives(productId: string, limit?: number): Promise<AlternativesResponse>;
+  getProductExplanation(productId: string): Promise<ProductExplanation>;
+  explainIngredients(input: ExplainIngredientsRequest): Promise<ProductExplanation>;
 }
