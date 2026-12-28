@@ -14,8 +14,15 @@ build/
 # Environment
 .env
 
+#playwright-mcp
+.playwright-mcp/
 # Expo / Mobile
 .expo/
 
 # OS
 .DS_Store
+
+#agents
+.claude/
+.agents/
+.atl/
