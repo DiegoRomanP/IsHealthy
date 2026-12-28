@@ -582,6 +582,7 @@ def get_analyze_product_photo(
     clock: Clock = Depends(get_clock),
     visual_index: VisualIndexRepository | None = Depends(get_visual_index_repo),
     jobs: AnalysisJobRepository = Depends(get_analysis_job_repo),
+    job_queue: AnalysisJobQueue = Depends(get_analysis_job_queue),
     settings: Settings = Depends(get_settings_dep),
 ) -> AnalyzeProductPhoto:
     registry = get_metrics_registry()
@@ -594,6 +595,8 @@ def get_analyze_product_photo(
         clock,
         visual_index=visual_index,
         jobs=jobs,
+        job_queue=job_queue,
+        cloud_timeout_s=settings.analysis_cloud_timeout_s,
         visual_high_threshold=settings.visual_high_threshold,
         visual_candidate_threshold=settings.visual_candidate_threshold,
         on_stage_complete=registry.record_analysis_stage,
