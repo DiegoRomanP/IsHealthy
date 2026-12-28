@@ -59,15 +59,10 @@ class DynamoRateLimitStore:
             f"RL#{key}",
             "CNT",
             add_values={"count": 1},
+            set_if_not_exists={"ttl": int(self._clock()) + ttl_seconds},
         )
         if updated is None:
             return 1
-        if "ttl" not in updated:
-            await self._table.update_item(
-                f"RL#{key}",
-                "CNT",
-                set_values={"ttl": int(self._clock()) + ttl_seconds},
-            )
         return int(updated.get("count", 1))
 
 
@@ -98,6 +93,56 @@ class DynamoIdempotencyStore:
             return True
         except ConditionalCheckFailedError:
             return False
+
+
+class DynamoMediaRegistry:
+    def __init__(self, table: DynamoTableProtocol, clock: Any = time.time) -> None:
+        self._table = table
+        self._clock = clock
+
+    async def register_pending(
+        self, image_id: str, owner_id: str, ttl_seconds: int = 86400
+    ) -> None:
+        now = int(self._clock())
+        await self._table.put_item(
+            {
+                "PK": f"MEDIA#{image_id}",
+                "SK": "META",
+                "image_id": image_id,
+                "owner_id": owner_id,
+                "status": "pending",
+                "created_at": now,
+                "ttl": now + ttl_seconds,
+            }
+        )
+
+    async def get(self, image_id: str) -> dict[str, Any] | None:
+        return await self._table.get_item(f"MEDIA#{image_id}", "META")
+
+    async def mark_ready(self, image_id: str) -> dict[str, Any] | None:
+        return await self._table.update_item(
+            f"MEDIA#{image_id}",
+            "META",
+            set_values={"status": "ready"},
+        )
+
+    async def mark_failed(self, image_id: str) -> dict[str, Any] | None:
+        return await self._table.update_item(
+            f"MEDIA#{image_id}",
+            "META",
+            set_values={"status": "failed"},
+        )
+
+    async def mark_attached(self, image_id: str) -> dict[str, Any] | None:
+        return await self._table.update_item(
+            f"MEDIA#{image_id}",
+            "META",
+            set_values={"status": "attached"},
+            remove_attrs=["ttl"],
+        )
+
+    async def delete(self, image_id: str) -> bool:
+        return await self._table.delete_item(f"MEDIA#{image_id}", "META")
 
 
 class NoOpFeedCache:

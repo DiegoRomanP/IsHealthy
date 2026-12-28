@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
-from isfitness.application.errors import AlreadyExistsError
+from isfitness.application.errors import AlreadyExistsError, NotFoundError
 from isfitness.domain.entities.analysis_job import AnalysisJob, VisualCandidate
 from isfitness.domain.entities.claim_alert import ClaimAlert
 from isfitness.domain.entities.comment import Comment
@@ -28,7 +28,29 @@ from isfitness.infrastructure.persistence.dynamodb.table import (
     DynamoTableProtocol,
 )
 
-_TOKEN_RE = re.compile(r"[a-z0-9]{2,}")
+_TOKEN_RE = re.compile(r"[a-z0-9]{3,}")
+_STOPWORDS = frozenset(
+    {
+        "de",
+        "la",
+        "el",
+        "en",
+        "con",
+        "sin",
+        "los",
+        "las",
+        "para",
+        "del",
+        "por",
+        "una",
+        "uno",
+        "and",
+        "the",
+        "with",
+        "for",
+    }
+)
+_MAX_PRODUCT_TOKENS = 8
 _JOB_TTL_SECONDS = 60 * 60 * 24 * 7
 
 
@@ -45,14 +67,21 @@ def _parse_iso(raw: str) -> datetime:
     return dt
 
 
-def _tokenize(text: str) -> set[str]:
-    lowered = text.lower()
-    tokens: set[str] = set()
-    for word in _TOKEN_RE.findall(lowered):
-        tokens.add(word)
-        for size in range(2, min(len(word), 6)):
-            tokens.add(word[:size])
-    return tokens
+def _tokenize(text: str) -> list[str]:
+    words = [w for w in _TOKEN_RE.findall(text.lower()) if w not in _STOPWORDS]
+    unique_words = list(dict.fromkeys(words))
+    if not unique_words:
+        return []
+    primary = unique_words[0]
+    tokens = unique_words[:_MAX_PRODUCT_TOKENS]
+    if len(primary) > 3:
+        prefix = primary[:3]
+        if prefix not in tokens:
+            if len(tokens) >= _MAX_PRODUCT_TOKENS:
+                tokens[-1] = prefix
+            else:
+                tokens.append(prefix)
+    return tokens[:_MAX_PRODUCT_TOKENS]
 
 
 def _user_from_item(item: dict[str, Any]) -> User:
@@ -313,7 +342,25 @@ class DynamoPostRepository:
         return post
 
     async def delete(self, post: Post) -> None:
-        await self._table.delete_item(f"POST#{post.id}", "META")
+        pk = f"POST#{post.id}"
+        await self._table.delete_item(pk, "META")
+        for prefix in ("COMMENT#", "LIKE#"):
+            last_sk: str | None = None
+            while True:
+                items = await self._table.query(
+                    pk,
+                    sk_prefix=prefix,
+                    limit=100,
+                    scan_forward=True,
+                    exclusive_start_sk=last_sk,
+                )
+                if not items:
+                    break
+                for item in items:
+                    await self._table.delete_item(pk, str(item["SK"]))
+                if len(items) < 100:
+                    break
+                last_sk = str(items[-1]["SK"])
 
     async def list_feed(
         self, cursor: CursorKey | None, limit: int, post_type: str | None = None
@@ -343,36 +390,46 @@ class DynamoCommentRepository:
         self._table = table
 
     async def add(self, comment: Comment) -> Comment:
-        await self._table.put_item(
-            {
-                "PK": f"POST#{comment.post_id}",
-                "SK": f"COMMENT#{_iso(comment.created_at)}#{comment.id}",
-                "id": comment.id,
-                "post_id": comment.post_id,
-                "user_id": comment.user_id,
-                "content": comment.content,
-                "created_at": _iso(comment.created_at),
-            }
-        )
-        await self._table.update_item(
-            f"POST#{comment.post_id}",
-            "META",
-            add_values={"comments_count": 1},
-        )
+        try:
+            await self._table.transact_write_items(
+                [
+                    {
+                        "action": "put",
+                        "item": {
+                            "PK": f"POST#{comment.post_id}",
+                            "SK": f"COMMENT#{_iso(comment.created_at)}#{comment.id}",
+                            "id": comment.id,
+                            "post_id": comment.post_id,
+                            "user_id": comment.user_id,
+                            "content": comment.content,
+                            "created_at": _iso(comment.created_at),
+                        },
+                        "condition_not_exists": True,
+                    },
+                    {
+                        "action": "update",
+                        "pk": f"POST#{comment.post_id}",
+                        "sk": "META",
+                        "add_values": {"comments_count": 1},
+                        "condition_exists": True,
+                    },
+                ]
+            )
+        except ConditionalCheckFailedError as exc:
+            raise NotFoundError("El post no existe") from exc
         return comment
 
     async def list_by_post(
         self, post_id: str, cursor: CursorKey | None, limit: int
     ) -> list[Comment]:
+        start_sk = f"COMMENT#{_iso(cursor[0])}#{cursor[1]}" if cursor is not None else None
         items = await self._table.query(
             f"POST#{post_id}",
             sk_prefix="COMMENT#",
-            limit=limit if cursor is None else limit + 50,
+            limit=limit,
             scan_forward=False,
+            exclusive_start_sk=start_sk,
         )
-        if cursor is not None:
-            cutoff = f"COMMENT#{_iso(cursor[0])}#{cursor[1]}"
-            items = [item for item in items if item["SK"] < cutoff][:limit]
         return [_comment_from_item(item) for item in items]
 
     async def count_by_posts(self, post_ids: list[str]) -> dict[str, int]:
@@ -390,43 +447,52 @@ class DynamoLikeRepository:
 
     async def add(self, like: Like) -> None:
         try:
-            await self._table.put_item(
-                {
-                    "PK": f"POST#{like.post_id}",
-                    "SK": f"LIKE#{like.user_id}",
-                    "user_id": like.user_id,
-                    "post_id": like.post_id,
-                    "created_at": _iso(like.created_at),
-                },
-                condition_not_exists=True,
-            )
-            await self._table.update_item(
-                f"POST#{like.post_id}",
-                "META",
-                add_values={"likes_count": 1},
+            await self._table.transact_write_items(
+                [
+                    {
+                        "action": "put",
+                        "item": {
+                            "PK": f"POST#{like.post_id}",
+                            "SK": f"LIKE#{like.user_id}",
+                            "user_id": like.user_id,
+                            "post_id": like.post_id,
+                            "created_at": _iso(like.created_at),
+                        },
+                        "condition_not_exists": True,
+                    },
+                    {
+                        "action": "update",
+                        "pk": f"POST#{like.post_id}",
+                        "sk": "META",
+                        "add_values": {"likes_count": 1},
+                        "condition_exists": True,
+                    },
+                ]
             )
         except ConditionalCheckFailedError:
             return
 
     async def remove(self, user_id: str, post_id: str) -> None:
         try:
-            deleted = await self._table.delete_item(
-                f"POST#{post_id}", f"LIKE#{user_id}", condition_exists=True
+            await self._table.transact_write_items(
+                [
+                    {
+                        "action": "delete",
+                        "pk": f"POST#{post_id}",
+                        "sk": f"LIKE#{user_id}",
+                        "condition_exists": True,
+                    },
+                    {
+                        "action": "update",
+                        "pk": f"POST#{post_id}",
+                        "sk": "META",
+                        "add_values": {"likes_count": -1},
+                        "condition_exists": True,
+                    },
+                ]
             )
         except ConditionalCheckFailedError:
             return
-        if deleted:
-            updated = await self._table.update_item(
-                f"POST#{post_id}",
-                "META",
-                add_values={"likes_count": -1},
-            )
-            if updated is not None and int(updated.get("likes_count", 0)) < 0:
-                await self._table.update_item(
-                    f"POST#{post_id}",
-                    "META",
-                    set_values={"likes_count": 0},
-                )
 
     async def count_by_post(self, post_id: str) -> int:
         item = await self._table.get_item(f"POST#{post_id}", "META")
@@ -516,14 +582,16 @@ class DynamoProductRepository:
             raise AlreadyExistsError("El producto ya fue analizado") from exc
 
         tokens = _tokenize(f"{product.name} {product.brand or ''}")
-        for tok in tokens:
-            await self._table.put_item(
+        if tokens:
+            token_items = [
                 {
                     "PK": f"TOKEN#{tok}",
-                    "SK": f"{sort_key}",
+                    "SK": sort_key,
                     "product_id": product.id,
                 }
-            )
+                for tok in tokens
+            ]
+            await self._table.batch_write_items(token_items)
         return product
 
     async def search(
@@ -541,9 +609,11 @@ class DynamoProductRepository:
             )
             return [_product_from_item(item) for item in items]
 
-        words = _TOKEN_RE.findall(cleaned)
-        if not words:
+        all_words = _TOKEN_RE.findall(cleaned)
+        if not all_words:
             return []
+        filtered_words = [w for w in all_words if w not in _STOPWORDS]
+        words = filtered_words or all_words
         token_key = max(words, key=len)
         token_items = await self._table.query(
             f"TOKEN#{token_key}",
@@ -627,20 +697,32 @@ class DynamoProductVerificationRepository:
     async def get_summary(
         self, product_id: str, user_id: str | None = None
     ) -> VerificationSummary:
-        items = await self._table.query(
-            f"PROD#{product_id}",
-            sk_prefix="VERIF#",
-            limit=500,
-            scan_forward=False,
-        )
-        confirms = sum(1 for item in items if item.get("verdict") == "confirm")
-        disputes = len(items) - confirms
-        user_verdict = None
-        if user_id is not None:
+        pk = f"PROD#{product_id}"
+        confirms = 0
+        disputes = 0
+        user_verdict: str | None = None
+        last_sk: str | None = None
+        page_size = 200
+        while True:
+            items = await self._table.query(
+                pk,
+                sk_prefix="VERIF#",
+                limit=page_size,
+                scan_forward=True,
+                exclusive_start_sk=last_sk,
+            )
+            if not items:
+                break
             for item in items:
-                if item.get("user_id") == user_id:
+                if item.get("verdict") == "confirm":
+                    confirms += 1
+                else:
+                    disputes += 1
+                if user_id is not None and item.get("user_id") == user_id:
                     user_verdict = item.get("verdict")
-                    break
+            if len(items) < page_size:
+                break
+            last_sk = str(items[-1]["SK"])
         status = "unverified"
         if disputes >= 2:
             status = "disputed"

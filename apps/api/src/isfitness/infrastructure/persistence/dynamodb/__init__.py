@@ -12,6 +12,7 @@ from isfitness.infrastructure.persistence.dynamodb.repositories import (
 from isfitness.infrastructure.persistence.dynamodb.stores import (
     DynamoAnalysisCache,
     DynamoIdempotencyStore,
+    DynamoMediaRegistry,
     DynamoRateLimitStore,
 )
 from isfitness.infrastructure.persistence.dynamodb.table import (
@@ -27,6 +28,7 @@ __all__ = [
     "DynamoCommentRepository",
     "DynamoIdempotencyStore",
     "DynamoLikeRepository",
+    "DynamoMediaRegistry",
     "DynamoPostRepository",
     "DynamoProductRepository",
     "DynamoProductVerificationRepository",
