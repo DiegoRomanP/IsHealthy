@@ -91,6 +91,10 @@ class CreatePost:
                 alternative_product_id=alternative_product_id,
             )
         )
+        if image_id is not None:
+            mark_attached = getattr(self._images, "mark_attached", None)
+            if callable(mark_attached):
+                await mark_attached(image_id)
         await self._feed_cache.invalidate()
         dto = build_post_dto(
             post=post,

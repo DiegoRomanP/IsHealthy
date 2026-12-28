@@ -13,8 +13,9 @@ from fastapi.middleware.gzip import GZipMiddleware
 from isfitness.infrastructure.cache.redis_client import get_redis_client
 from isfitness.infrastructure.config import get_settings
 from isfitness.infrastructure.metrics import MetricsMiddleware, metrics_registry
+from isfitness.infrastructure.persistence.dynamodb import DynamoRateLimitStore
 from isfitness.infrastructure.rate_limit import RateLimitMiddleware
-from isfitness.presentation.dependencies import get_extractor
+from isfitness.presentation.dependencies import get_dynamo_table, get_extractor
 from isfitness.presentation.errors import register_exception_handlers
 from isfitness.presentation.routers import (
     analysis,
@@ -47,12 +48,22 @@ register_exception_handlers(app)
 # RateLimit va dentro de CORS para que los 429 reciban cabeceras CORS y
 # el navegador no los convierta en error de red.
 _settings = get_settings()
-app.add_middleware(
-    RateLimitMiddleware,
-    redis_client=get_redis_client(_settings.redis_url),
-    jwt_secret=_settings.jwt_secret,
-    trust_x_forwarded_for=_settings.trust_x_forwarded_for,
-)
+if _settings.db_backend == "dynamodb":
+    _dynamo_table = get_dynamo_table()
+    assert _dynamo_table is not None
+    app.add_middleware(
+        RateLimitMiddleware,
+        counter_store=DynamoRateLimitStore(_dynamo_table),
+        jwt_secret=_settings.jwt_secret,
+        trust_x_forwarded_for=_settings.trust_x_forwarded_for,
+    )
+else:
+    app.add_middleware(
+        RateLimitMiddleware,
+        redis_client=get_redis_client(_settings.redis_url),
+        jwt_secret=_settings.jwt_secret,
+        trust_x_forwarded_for=_settings.trust_x_forwarded_for,
+    )
 
 # Compresión gzip nivel 6 (balance CPU/tamaño) para respuestas >= 1 KB
 # (feeds y listados de productos son los payloads JSON más grandes).

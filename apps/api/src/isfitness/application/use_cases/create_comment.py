@@ -22,12 +22,14 @@ class CreateComment:
         clock: Clock,
         *,
         idempotency: IdempotencyStore | None = None,
+        invalidate_feed: bool = True,
     ) -> None:
         self._posts = posts
         self._comments = comments
         self._feed_cache = feed_cache
         self._clock = clock
         self._idempotency = idempotency
+        self._invalidate_feed = invalidate_feed
 
     async def execute(
         self,
@@ -54,7 +56,8 @@ class CreateComment:
                 created_at=self._clock.now(),
             )
         )
-        await self._feed_cache.invalidate()
+        if self._invalidate_feed:
+            await self._feed_cache.invalidate()
         dto = build_comment_dto(comment, author=actor)
         if idempotency_key and self._idempotency is not None:
             await self._idempotency.save(

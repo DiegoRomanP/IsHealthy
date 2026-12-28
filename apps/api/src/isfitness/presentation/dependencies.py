@@ -51,7 +51,11 @@ from isfitness.domain.ports.repositories import (
     ProductVerificationRepository,
     UserRepository,
 )
-from isfitness.domain.ports.storage import ImageStorage, PostImageStorage
+from isfitness.domain.ports.storage import (
+    IdempotencyStore,
+    ImageStorage,
+    PostImageStorage,
+)
 from isfitness.domain.ports.token import TokenService
 from isfitness.domain.ports.visual_index import VisualIndexRepository
 from isfitness.infrastructure.auth.clock import SystemClock
@@ -65,6 +69,21 @@ from isfitness.infrastructure.cache.ingredient_cache import (
 )
 from isfitness.infrastructure.config import Settings, get_settings
 from isfitness.infrastructure.metrics import get_metrics_registry
+from isfitness.infrastructure.persistence.dynamodb import (
+    Boto3DynamoTable,
+    DynamoAnalysisCache,
+    DynamoAnalysisJobRepository,
+    DynamoCommentRepository,
+    DynamoIdempotencyStore,
+    DynamoLikeRepository,
+    DynamoMediaRegistry,
+    DynamoPostRepository,
+    DynamoProductRepository,
+    DynamoProductVerificationRepository,
+    DynamoTableProtocol,
+    DynamoUserRepository,
+)
+from isfitness.infrastructure.persistence.dynamodb.stores import NoOpFeedCache
 from isfitness.infrastructure.persistence.engine import get_session_factory
 from isfitness.infrastructure.persistence.job_repository import (
     SqlAlchemyAnalysisJobRepository,
@@ -77,6 +96,9 @@ from isfitness.infrastructure.persistence.repositories import (
     SqlAlchemyProductRepository,
     SqlAlchemyUserRepository,
 )
+from isfitness.infrastructure.persistence.static_ingredient_repository import (
+    StaticIngredientRepository,
+)
 from isfitness.infrastructure.persistence.verification_repository import (
     SqlAlchemyProductVerificationRepository,
 )
@@ -84,7 +106,9 @@ from isfitness.infrastructure.persistence.visual_repository import (
     SqlAlchemyVisualIndexRepository,
 )
 from isfitness.infrastructure.queue.redis_job_queue import RedisAnalysisJobQueue
+from isfitness.infrastructure.queue.sqs_job_queue import SqsAnalysisJobQueue
 from isfitness.infrastructure.storage.minio_storage import MinioStorage
+from isfitness.infrastructure.storage.s3_presigned_storage import S3PresignedStorage
 from isfitness.infrastructure.vision.fake_extractor import FakeGeminiExtractor
 from isfitness.infrastructure.vision.free_ocr_adapter import FreeOcrProductExtractor
 from isfitness.infrastructure.vision.gemini_client import GeminiVisionClient
@@ -92,7 +116,16 @@ from isfitness.infrastructure.vision.gemini_client import GeminiVisionClient
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
-async def get_db() -> AsyncIterator[AsyncSession]:
+def get_settings_dep() -> Settings:
+    return get_settings()
+
+
+async def get_db(
+    settings: Settings = Depends(get_settings_dep),
+) -> AsyncIterator[AsyncSession | None]:
+    if settings.db_backend == "dynamodb":
+        yield None
+        return
     async with get_session_factory()() as session:
         try:
             yield session
@@ -102,45 +135,137 @@ async def get_db() -> AsyncIterator[AsyncSession]:
             raise
 
 
-def get_settings_dep() -> Settings:
-    return get_settings()
+@lru_cache
+def _get_dynamo_table_singleton() -> DynamoTableProtocol:
+    settings = get_settings()
+    return Boto3DynamoTable(
+        settings.dynamodb_table,
+        region_name=settings.aws_region,
+        endpoint_url=settings.dynamodb_endpoint or None,
+    )
 
 
-def get_user_repo(db: AsyncSession = Depends(get_db)) -> UserRepository:
+def get_dynamo_table(
+    settings: Settings = Depends(get_settings_dep),
+) -> DynamoTableProtocol | None:
+    if not isinstance(settings, Settings):
+        settings = get_settings()
+    if settings.db_backend != "dynamodb":
+        return None
+    return _get_dynamo_table_singleton()
+
+
+def get_media_registry(
+    settings: Settings = Depends(get_settings_dep),
+    table: DynamoTableProtocol | None = Depends(get_dynamo_table),
+) -> DynamoMediaRegistry | None:
+    if settings.db_backend != "dynamodb":
+        return None
+    assert table is not None
+    return DynamoMediaRegistry(table)
+
+
+def get_idempotency_store(
+    settings: Settings = Depends(get_settings_dep),
+    table: DynamoTableProtocol | None = Depends(get_dynamo_table),
+) -> IdempotencyStore | None:
+    if settings.db_backend != "dynamodb":
+        return None
+    assert table is not None
+    return DynamoIdempotencyStore(table)
+
+
+def get_user_repo(
+    db: AsyncSession | None = Depends(get_db),
+    table: DynamoTableProtocol | None = Depends(get_dynamo_table),
+    settings: Settings = Depends(get_settings_dep),
+) -> UserRepository:
+    if settings.db_backend == "dynamodb":
+        assert table is not None
+        return DynamoUserRepository(table)
+    assert db is not None
     return SqlAlchemyUserRepository(db)
 
 
-def get_post_repo(db: AsyncSession = Depends(get_db)) -> PostRepository:
+def get_post_repo(
+    db: AsyncSession | None = Depends(get_db),
+    table: DynamoTableProtocol | None = Depends(get_dynamo_table),
+    settings: Settings = Depends(get_settings_dep),
+) -> PostRepository:
+    if settings.db_backend == "dynamodb":
+        assert table is not None
+        return DynamoPostRepository(table)
+    assert db is not None
     return SqlAlchemyPostRepository(db)
 
 
-def get_comment_repo(db: AsyncSession = Depends(get_db)) -> CommentRepository:
+def get_comment_repo(
+    db: AsyncSession | None = Depends(get_db),
+    table: DynamoTableProtocol | None = Depends(get_dynamo_table),
+    settings: Settings = Depends(get_settings_dep),
+) -> CommentRepository:
+    if settings.db_backend == "dynamodb":
+        assert table is not None
+        return DynamoCommentRepository(table)
+    assert db is not None
     return SqlAlchemyCommentRepository(db)
 
 
-def get_like_repo(db: AsyncSession = Depends(get_db)) -> LikeRepository:
+def get_like_repo(
+    db: AsyncSession | None = Depends(get_db),
+    table: DynamoTableProtocol | None = Depends(get_dynamo_table),
+    settings: Settings = Depends(get_settings_dep),
+) -> LikeRepository:
+    if settings.db_backend == "dynamodb":
+        assert table is not None
+        return DynamoLikeRepository(table)
+    assert db is not None
     return SqlAlchemyLikeRepository(db)
 
 
-def get_product_repo(db: AsyncSession = Depends(get_db)) -> ProductRepository:
+def get_product_repo(
+    db: AsyncSession | None = Depends(get_db),
+    table: DynamoTableProtocol | None = Depends(get_dynamo_table),
+    settings: Settings = Depends(get_settings_dep),
+) -> ProductRepository:
+    if settings.db_backend == "dynamodb":
+        assert table is not None
+        return DynamoProductRepository(table)
+    assert db is not None
     return SqlAlchemyProductRepository(db)
 
 
 def get_visual_index_repo(
-    db: AsyncSession = Depends(get_db),
-) -> VisualIndexRepository:
+    db: AsyncSession | None = Depends(get_db),
+    settings: Settings = Depends(get_settings_dep),
+) -> VisualIndexRepository | None:
+    if settings.db_backend == "dynamodb":
+        return None
+    assert db is not None
     return SqlAlchemyVisualIndexRepository(db)
 
 
 def get_verification_repo(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession | None = Depends(get_db),
+    table: DynamoTableProtocol | None = Depends(get_dynamo_table),
+    settings: Settings = Depends(get_settings_dep),
 ) -> ProductVerificationRepository:
+    if settings.db_backend == "dynamodb":
+        assert table is not None
+        return DynamoProductVerificationRepository(table)
+    assert db is not None
     return SqlAlchemyProductVerificationRepository(db)
 
 
 def get_analysis_job_repo(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession | None = Depends(get_db),
+    table: DynamoTableProtocol | None = Depends(get_dynamo_table),
+    settings: Settings = Depends(get_settings_dep),
 ) -> AnalysisJobRepository:
+    if settings.db_backend == "dynamodb":
+        assert table is not None
+        return DynamoAnalysisJobRepository(table)
+    assert db is not None
     return SqlAlchemyAnalysisJobRepository(db)
 
 
@@ -149,14 +274,25 @@ def _get_analysis_job_queue_singleton() -> RedisAnalysisJobQueue:
     return RedisAnalysisJobQueue(get_settings().redis_url)
 
 
-def get_analysis_job_queue() -> AnalysisJobQueue:
+@lru_cache
+def _get_sqs_job_queue_singleton(
+    queue_url: str, region_name: str
+) -> SqsAnalysisJobQueue:
+    return SqsAnalysisJobQueue(queue_url=queue_url, region_name=region_name)
+
+
+def get_analysis_job_queue(
+    settings: Settings = Depends(get_settings_dep),
+) -> AnalysisJobQueue:
+    if settings.db_backend == "dynamodb" or settings.sqs_queue_url:
+        return _get_sqs_job_queue_singleton(
+            settings.sqs_queue_url, settings.aws_region
+        )
     return _get_analysis_job_queue_singleton()
 
 
 @lru_cache
 def _get_ingredient_table_cache_singleton() -> IngredientTableCache:
-    # Cache corta de la tabla de ingredientes (dataset cuasi-estático): un
-    # SELECT por análisis nuevo en vez de uno por request.
     return IngredientTableCache()
 
 
@@ -165,9 +301,13 @@ def get_ingredient_table_cache() -> IngredientTableCache:
 
 
 def get_ingredient_repo(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession | None = Depends(get_db),
     cache: IngredientTableCache = Depends(get_ingredient_table_cache),
+    settings: Settings = Depends(get_settings_dep),
 ) -> IngredientRepository:
+    if settings.db_backend == "dynamodb":
+        return StaticIngredientRepository()
+    assert db is not None
     return CachedIngredientRepository(SqlAlchemyIngredientRepository(db), cache)
 
 
@@ -176,7 +316,11 @@ def _get_feed_cache_singleton() -> RedisFeedCache:
     return RedisFeedCache(get_settings().redis_url)
 
 
-def get_feed_cache() -> RedisFeedCache:
+def get_feed_cache(
+    settings: Settings = Depends(get_settings_dep),
+) -> FeedCache:
+    if settings.db_backend == "dynamodb":
+        return NoOpFeedCache()
     return _get_feed_cache_singleton()
 
 
@@ -185,7 +329,13 @@ def _get_analysis_cache_singleton() -> RedisAnalysisCache:
     return RedisAnalysisCache(get_settings().redis_url)
 
 
-def get_analysis_cache() -> AnalysisCache:
+def get_analysis_cache(
+    settings: Settings = Depends(get_settings_dep),
+    table: DynamoTableProtocol | None = Depends(get_dynamo_table),
+) -> AnalysisCache:
+    if settings.db_backend == "dynamodb":
+        assert table is not None
+        return DynamoAnalysisCache(table)
     return _get_analysis_cache_singleton()
 
 
@@ -222,11 +372,33 @@ def _get_minio_storage_singleton() -> MinioStorage:
     )
 
 
-def get_storage() -> ImageStorage:
+def _build_s3_storage(
+    settings: Settings,
+    media_registry: DynamoMediaRegistry | None,
+) -> S3PresignedStorage:
+    return S3PresignedStorage(
+        bucket=settings.s3_bucket,
+        cloudfront_domain=settings.cloudfront_domain,
+        region_name=settings.aws_region,
+        media_registry=media_registry,
+    )
+
+
+def get_storage(
+    settings: Settings = Depends(get_settings_dep),
+    media_registry: DynamoMediaRegistry | None = Depends(get_media_registry),
+) -> ImageStorage:
+    if settings.db_backend == "dynamodb":
+        return _build_s3_storage(settings, media_registry)
     return _get_minio_storage_singleton()
 
 
-def get_post_image_storage() -> PostImageStorage:
+def get_post_image_storage(
+    settings: Settings = Depends(get_settings_dep),
+    media_registry: DynamoMediaRegistry | None = Depends(get_media_registry),
+) -> PostImageStorage:
+    if settings.db_backend == "dynamodb":
+        return _build_s3_storage(settings, media_registry)
     return _get_minio_storage_singleton()
 
 
@@ -292,10 +464,13 @@ def get_create_post(
     posts: PostRepository = Depends(get_post_repo),
     products: ProductRepository = Depends(get_product_repo),
     images: PostImageStorage = Depends(get_post_image_storage),
-    feed_cache: RedisFeedCache = Depends(get_feed_cache),
+    feed_cache: FeedCache = Depends(get_feed_cache),
     clock: Clock = Depends(get_clock),
+    idempotency: IdempotencyStore | None = Depends(get_idempotency_store),
 ) -> CreatePost:
-    return CreatePost(posts, products, images, feed_cache, clock)
+    return CreatePost(
+        posts, products, images, feed_cache, clock, idempotency=idempotency
+    )
 
 
 def get_get_post(
@@ -311,8 +486,9 @@ def get_get_post(
 def get_delete_post(
     posts: PostRepository = Depends(get_post_repo),
     feed_cache: FeedCache = Depends(get_feed_cache),
+    images: PostImageStorage = Depends(get_post_image_storage),
 ) -> DeletePost:
-    return DeletePost(posts, feed_cache)
+    return DeletePost(posts, feed_cache, images=images)
 
 
 def get_get_feed(
@@ -322,8 +498,17 @@ def get_get_feed(
     likes: LikeRepository = Depends(get_like_repo),
     products: ProductRepository = Depends(get_product_repo),
     feed_cache: FeedCache = Depends(get_feed_cache),
+    settings: Settings = Depends(get_settings_dep),
 ) -> GetFeed:
-    return GetFeed(posts, users, comments, likes, products, feed_cache)
+    return GetFeed(
+        posts,
+        users,
+        comments,
+        likes,
+        products,
+        feed_cache,
+        use_denormalized_counts=(settings.db_backend == "dynamodb"),
+    )
 
 
 def get_list_comments(
@@ -339,8 +524,17 @@ def get_create_comment(
     comments: CommentRepository = Depends(get_comment_repo),
     feed_cache: FeedCache = Depends(get_feed_cache),
     clock: Clock = Depends(get_clock),
+    idempotency: IdempotencyStore | None = Depends(get_idempotency_store),
+    settings: Settings = Depends(get_settings_dep),
 ) -> CreateComment:
-    return CreateComment(posts, comments, feed_cache, clock)
+    return CreateComment(
+        posts,
+        comments,
+        feed_cache,
+        clock,
+        idempotency=idempotency,
+        invalidate_feed=(settings.db_backend != "dynamodb"),
+    )
 
 
 def get_like_post(
@@ -348,16 +542,29 @@ def get_like_post(
     likes: LikeRepository = Depends(get_like_repo),
     feed_cache: FeedCache = Depends(get_feed_cache),
     clock: Clock = Depends(get_clock),
+    settings: Settings = Depends(get_settings_dep),
 ) -> LikePost:
-    return LikePost(posts, likes, feed_cache, clock)
+    return LikePost(
+        posts,
+        likes,
+        feed_cache,
+        clock,
+        invalidate_feed=(settings.db_backend != "dynamodb"),
+    )
 
 
 def get_unlike_post(
     posts: PostRepository = Depends(get_post_repo),
     likes: LikeRepository = Depends(get_like_repo),
     feed_cache: FeedCache = Depends(get_feed_cache),
+    settings: Settings = Depends(get_settings_dep),
 ) -> UnlikePost:
-    return UnlikePost(posts, likes, feed_cache)
+    return UnlikePost(
+        posts,
+        likes,
+        feed_cache,
+        invalidate_feed=(settings.db_backend != "dynamodb"),
+    )
 
 
 def get_score_product(
@@ -373,7 +580,7 @@ def get_analyze_product_photo(
     storage: ImageStorage = Depends(get_storage),
     analysis_cache: AnalysisCache = Depends(get_analysis_cache),
     clock: Clock = Depends(get_clock),
-    visual_index: VisualIndexRepository = Depends(get_visual_index_repo),
+    visual_index: VisualIndexRepository | None = Depends(get_visual_index_repo),
     jobs: AnalysisJobRepository = Depends(get_analysis_job_repo),
     settings: Settings = Depends(get_settings_dep),
 ) -> AnalyzeProductPhoto:

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import time
+from typing import Protocol
 
 import redis.asyncio as aioredis
 from jose import JWTError
@@ -30,6 +31,10 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from isfitness.infrastructure.cache.redis_client import get_redis_client
 
 logger = logging.getLogger("isfitness.rate_limit")
+
+
+class RateLimitCounterStore(Protocol):
+    async def increment(self, key: str, ttl_seconds: int) -> int: ...
 
 _WINDOW_SECONDS = 3600
 _ANALYSIS_LIMIT_PER_HOUR = 10
@@ -57,13 +62,20 @@ class RateLimitMiddleware:
         trust_x_forwarded_for: bool = False,
         *,
         redis_client: aioredis.Redis | None = None,
+        counter_store: RateLimitCounterStore | None = None,
     ) -> None:
         self.app = app
-        if redis_client is None:
-            if redis_url is None:
-                raise ValueError("RateLimitMiddleware requiere redis_url o redis_client")
-            redis_client = get_redis_client(redis_url)
-        self._redis = redis_client
+        self._counter_store = counter_store
+        if counter_store is not None:
+            self._redis: aioredis.Redis | None = None
+        else:
+            if redis_client is None:
+                if redis_url is None:
+                    raise ValueError(
+                        "RateLimitMiddleware requiere counter_store, redis_url o redis_client"
+                    )
+                redis_client = get_redis_client(redis_url)
+            self._redis = redis_client
         self._jwt_secret = jwt_secret
         self._trust_x_forwarded_for = trust_x_forwarded_for
 
@@ -147,12 +159,16 @@ class RateLimitMiddleware:
         window = int(time.time()) // _WINDOW_SECONDS
         key = f"rl:{scope}:{identity}:{window}"
         try:
-            count = await self._redis.incr(key)
-            if count == 1:
-                await self._redis.expire(key, _WINDOW_SECONDS)
+            if self._counter_store is not None:
+                count = await self._counter_store.increment(key, _WINDOW_SECONDS)
+            else:
+                assert self._redis is not None
+                count = await self._redis.incr(key)
+                if count == 1:
+                    await self._redis.expire(key, _WINDOW_SECONDS)
         except Exception:
             logger.warning(
-                "rate_limit: Redis no disponible; petición permitida (fail-open)"
+                "rate_limit: backend de contadores no disponible; petición permitida (fail-open)"
             )
             return True
         return count <= limit
