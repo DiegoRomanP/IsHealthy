@@ -283,3 +283,27 @@ Además:
 - **Costo de Gemini acotado:** el cache por huella de producto garantiza que dos fotos del mismo producto no re-puntuen; el motor es local y barato (una sola vez por huella nueva).
 
 Con este presupuesto, el pico de ~1000 usuarios se sirve mayoritariamente desde L1/L2; PostgreSQL solo ve tráfico de miss + escrituras de interacción social (post, like, comment).
+
+---
+
+## 7. Arquitectura objetivo AWS Serverless Always Free
+
+Para despliegue en nube sin costos fijos de PostgreSQL ni Redis, el backend selecciona `DB_BACKEND=dynamodb` mediante `infra/aws/template.yaml` (AWS SAM, `python3.11`, `arm64`):
+
+- **DynamoDB Single-Table (`IsFitNessTable`):** modo `PROVISIONED` con presupuesto exacto **Always Free de 25 RCU / 25 WCU totales** sumando tabla base y todos los GSIs:
+  - Tabla base (`PK`, `SK`): `10 RCU / 10 WCU`
+  - `GSI1` (`GSI1PK`, `GSI1SK`): `7 RCU / 7 WCU`
+  - `GSI2` (`GSI2PK`, `GSI2SK`): `4 RCU / 4 WCU`
+  - `GSI3` (`GSI3PK`, `GSI3SK`): `4 RCU / 4 WCU`
+  - `TimeToLiveSpecification` habilitado en el atributo `ttl` (los adaptadores filtran `ttl <= now` en lectura para cubrir el retraso de hasta 48 h de AWS).
+- **Direct-to-S3 Presigned PUT + CloudFront OAC + WebP thumbnails:**
+  - El cliente solicita una URL prefirmada en `POST /api/v1/images/presign` y sube directo a `uploads/pending/` (con CORS restringido a `AllowedOrigin` y lifecycle de expiración de 1 día).
+  - `MediaProcessorFunction` (`512 MB`, `15 s`, `DynamoDBCrudPolicy` + `S3CrudPolicy`) procesa `s3:ObjectCreated:*` en `uploads/pending/`, valida y genera miniaturas WebP bajo `media/`.
+  - `MediaBucket` permanece privado (`BlockPublicPolicy: true`) y se sirve únicamente a través de `MediaDistribution` (`AWS::CloudFront::Distribution`, `PriceClass_100`, `CachingOptimized`, `redirect-to-https`) con `MediaOAC` (`sigv4`, `always`) y `MediaBucketPolicy` condicionada por `AWS:SourceArn`.
+- **SQS async fallback (`AnalysisQueue` + `AnalysisDeadLetterQueue`):**
+  - `OcrFallbackFunction` (`1024 MB`, `45 s`, handler `ocr_worker.sqs_handler.lambda_handler`) consume mensajes SQS con `BatchSize: 1` y `ReportBatchItemFailures`.
+  - Si el análisis excede el presupuesto cloud, `ApiFunction` (`512 MB`, `15 s`, `CLOUDFRONT_DOMAIN`, `TRUST_X_FORWARDED_FOR=true`) responde `202` y encola en SQS.
+- **Presupuestos de tiempo OCR:**
+  - **Mobile on-device:** aborta a los `2.5 s` si no logra extraer texto suficiente y degrada al flujo cloud.
+  - **Cloud fallback:** tope de `6.0 s` (`ANALYSIS_CLOUD_TIMEOUT_S=6.0`, `asyncio.wait_for`) antes de degradar a `202` + SQS.
+- **Observabilidad y resguardo de costos:** `AWS::Logs::LogGroup` explícitos con `RetentionInDays: 14` para `ApiFunction`, `MediaProcessorFunction` y `OcrFallbackFunction`, además de `AWS::Budgets::Budget` con `AlertEmail` validado sin valor por defecto `example.com`.

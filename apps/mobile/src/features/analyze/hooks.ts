@@ -9,8 +9,8 @@ export interface AnalyzeVariables extends AnalyzeImageOptions {
 
 export function useAnalyze() {
   return useMutation({
-    mutationFn: ({ image, barcode, forceOcr }: AnalyzeVariables) =>
-      api.analyzeImage(image, { barcode, forceOcr }),
+    mutationFn: ({ image, barcode, forceOcr, ocrText }: AnalyzeVariables) =>
+      api.analyzeImage(image, { barcode, forceOcr, ocrText }),
   });
 }
 

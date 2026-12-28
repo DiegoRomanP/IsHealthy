@@ -5,10 +5,17 @@ Description: IsFitNess AWS Always Free serverless stack
 Parameters:
   AlertEmail:
     Type: String
-    Default: alerts@example.com
+    AllowedPattern: '^[^@]+@[^@]+\.[^@]+$'
+  AllowedOrigin:
+    Type: String
+    Default: 'https://app.isfitness.pe'
   JwtSecret:
     Type: String
     NoEcho: true
+  GeminiApiKey:
+    Type: String
+    NoEcho: true
+    Default: ''
 
 Globals:
   Function:
@@ -25,8 +32,8 @@ Resources:
       TableName: isfitness
       BillingMode: PROVISIONED
       ProvisionedThroughput:
-        ReadCapacityUnits: 25
-        WriteCapacityUnits: 25
+        ReadCapacityUnits: 10
+        WriteCapacityUnits: 10
       AttributeDefinitions:
         - AttributeName: PK
           AttributeType: S
@@ -62,8 +69,8 @@ Resources:
           Projection:
             ProjectionType: ALL
           ProvisionedThroughput:
-            ReadCapacityUnits: 10
-            WriteCapacityUnits: 10
+            ReadCapacityUnits: 7
+            WriteCapacityUnits: 7
         - IndexName: GSI2
           KeySchema:
             - AttributeName: GSI2PK
@@ -73,8 +80,8 @@ Resources:
           Projection:
             ProjectionType: ALL
           ProvisionedThroughput:
-            ReadCapacityUnits: 5
-            WriteCapacityUnits: 5
+            ReadCapacityUnits: 4
+            WriteCapacityUnits: 4
         - IndexName: GSI3
           KeySchema:
             - AttributeName: GSI3PK
@@ -84,8 +91,8 @@ Resources:
           Projection:
             ProjectionType: ALL
           ProvisionedThroughput:
-            ReadCapacityUnits: 5
-            WriteCapacityUnits: 5
+            ReadCapacityUnits: 4
+            WriteCapacityUnits: 4
 
   MediaBucket:
     Type: AWS::S3::Bucket
@@ -104,9 +111,57 @@ Resources:
       CorsConfiguration:
         CorsRules:
           - AllowedMethods: [PUT, GET]
-            AllowedOrigins: ['*']
-            AllowedHeaders: ['*']
+            AllowedOrigins:
+              - !Ref AllowedOrigin
+            AllowedHeaders:
+              - Content-Type
+              - Content-Length
             MaxAge: 300
+
+  MediaOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: isfitness-media-oac
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  MediaDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        PriceClass: PriceClass_100
+        Origins:
+          - Id: MediaBucketOrigin
+            DomainName: !GetAtt MediaBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt MediaOAC.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: MediaBucketOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachedMethods: [GET, HEAD]
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+
+  MediaBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MediaBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontServicePrincipalReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub 'arn:aws:s3:::${MediaBucket}/media/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${MediaDistribution}'
 
   AnalysisDeadLetterQueue:
     Type: AWS::SQS::Queue
@@ -128,19 +183,42 @@ Resources:
         ThrottlingBurstLimit: 50
         ThrottlingRateLimit: 25
 
+  ApiFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${ApiFunction}'
+      RetentionInDays: 14
+
+  MediaProcessorFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${MediaProcessorFunction}'
+      RetentionInDays: 14
+
+  OcrFallbackFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${OcrFallbackFunction}'
+      RetentionInDays: 14
+
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: ../../apps/api/
       Handler: isfitness.lambda_handler.handler
+      MemorySize: 512
+      Timeout: 15
       Environment:
         Variables:
           ENVIRONMENT: prod
           DB_BACKEND: dynamodb
           DYNAMODB_TABLE: !Ref IsFitNessTable
           S3_BUCKET: !Ref MediaBucket
+          CLOUDFRONT_DOMAIN: !GetAtt MediaDistribution.DomainName
           SQS_QUEUE_URL: !Ref AnalysisQueue
           JWT_SECRET: !Ref JwtSecret
+          GEMINI_API_KEY: !Ref GeminiApiKey
+          TRUST_X_FORWARDED_FOR: 'true'
           ANALYSIS_CLOUD_TIMEOUT_S: '6.0'
       Policies:
         - DynamoDBCrudPolicy:
@@ -164,7 +242,12 @@ Resources:
       Handler: handler.handler
       MemorySize: 512
       Timeout: 15
+      Environment:
+        Variables:
+          DYNAMODB_TABLE: !Ref IsFitNessTable
       Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref IsFitNessTable
         - S3CrudPolicy:
             BucketName: !Ref MediaBucket
       Events:
@@ -183,9 +266,19 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: ../../apps/ocr-worker/
-      Handler: ocr_worker.sqs_handler.handle_sqs_batch
+      Handler: ocr_worker.sqs_handler.lambda_handler
       MemorySize: 1024
       Timeout: 45
+      Environment:
+        Variables:
+          DYNAMODB_TABLE: !Ref IsFitNessTable
+          S3_BUCKET: !Ref MediaBucket
+          GEMINI_API_KEY: !Ref GeminiApiKey
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref IsFitNessTable
+        - S3ReadPolicy:
+            BucketName: !Ref MediaBucket
       Events:
         SqsTrigger:
           Type: SQS
@@ -232,3 +325,5 @@ Outputs:
     Value: !Ref IsFitNessTable
   AnalysisQueueUrl:
     Value: !Ref AnalysisQueue
+  CloudFrontDomain:
+    Value: !GetAtt MediaDistribution.DomainName

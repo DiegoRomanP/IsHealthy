@@ -12,7 +12,7 @@ Base URL: `https://<host>/api/v1`. Todas las respuestas son `application/json; c
 - **Fechas:** ISO 8601 UTC con sufijo `Z`, ej: `"2026-12-17T02:00:00Z"`.
 - **IDs:** strings tipo cuid2 (25 chars, ej: `"clv3k9x2mna4p7qwz8rst1b0y"`), generados por el servidor.
 - **Paginación por cursor en TODAS las listas** (`GET /feed`, `GET /posts/{id}/comments`, `GET /products`): el cursor es opaco — `base64url("{\"created_at\":\"...\",\"id\":\"...\"}")` keyset `(created_at DESC, id DESC)`. Parámetro `limit` (1..50, default 20). Respuesta incluye `next_cursor: string | null`; `null` = no hay más páginas. Nunca se usa OFFSET.
-- **Idempotencia:** `POST /posts/{id}/like` y `DELETE /posts/{id}/like` son idempotentes (like repetido → igual `201`; unlike repetido → igual `204`).
+- **Idempotencia:** `POST /posts/{id}/like` y `DELETE /posts/{id}/like` son idempotentes (like repetido → igual `201`; unlike repetido → igual `204`). En operaciones de escritura sujetas a reintentos móviles (`POST /posts`, `POST /posts/{id}/comments`, `POST /analysis`, `POST /images`, `POST /images/presign`), el cliente envía el header opcional `Idempotency-Key` para evitar duplicados ante cortes de red.
 - **Validación de request:** campos desconocidos → `400 VALIDATION_ERROR` (Pydantic `extra="forbid"` server-side; Zod `.strict()` client-side).
 
 ## 2. Errores estándar
@@ -34,7 +34,7 @@ Cuerpo único para todo error (FastAPI exception handlers en `presentation/`):
 | 413 | `PAYLOAD_TOO_LARGE` | imagen > 8 MB |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | tipo de imagen no soportado (solo jpeg/png/webp) |
 | 422 | `EXTRACTION_FAILED` | Gemini no detecta un envase legible en la foto |
-| 429 | `RATE_LIMITED` | límite de tasa excedido (análisis 10/h, auth 30/h) |
+| 429 | `RATE_LIMITED` | límite de tasa excedido (análisis 10/h, auth 30/h, imágenes, posts y comentarios) |
 | 500 | `INTERNAL_ERROR` | error no controlado |
 
 ## 3. Shapes compartidas
@@ -206,7 +206,9 @@ Errores (ambos): `401` · `404` (el post no existe).
 ## 9. Analysis (v2)
 
 ### POST /api/v1/analysis
-`multipart/form-data` con campo requerido `image` (jpeg/png/webp, máx 8 MB) y campos opcionales `barcode` (string) y `force_ocr` (boolean, default `false`). La foto ya llega comprimida a WebP por el cliente (ver `.docs/architecture/overview.md` §6).
+`multipart/form-data` con campo requerido `image` (jpeg/png/webp, máx 8 MB) y campos opcionales `barcode` (string), `force_ocr` (boolean, default `false`) y `ocr_text` (string, opcional). La foto ya llega comprimida a WebP por el cliente (ver `.docs/architecture/overview.md` §6).
+
+- **Fast-path `ocr_text`:** cuando el cliente móvil completa OCR on-device dentro del presupuesto de `2.5 s`, envía el texto extraído en `ocr_text` para omitir OCR en servidor y puntuar de inmediato con el motor determinista (`200`). En cloud, el fallback tiene un límite de `6.0 s` antes de degradar a `202` + SQS.
 
 Semántica del código de estado:
 - **`200`** — resolución fast-path (cache SHA-256/pHash, código de barras/Open Food Facts o coincidencia visual `pgvector`). Devuelve `analysis`, `cached` y metadata v2 (`recognition_source`, `confidence`, `requires_confirmation`, `disclaimer`, `candidates[]`).
@@ -403,6 +405,23 @@ Errores: `401` · `404 NOT_FOUND`.
 
 ## 11. Imágenes
 
+### POST /api/v1/images/presign
+Genera una URL prefirmada de subida directa a S3 (`uploads/pending/`) para evitar que el tráfico binario pase por Lambda/API Gateway en despliegues `DB_BACKEND=dynamodb`. La imagen procesada por `MediaProcessorFunction` se sirve vía CloudFront OAC.
+
+Request:
+```json
+{ "content_type": "image/webp", "content_length": 245120 }
+```
+Response `200`:
+```json
+{
+  "image_id": "clv3kb2cp4ar6s9xtb0uz3v2d",
+  "upload_url": "https://<bucket>.s3.amazonaws.com/uploads/pending/...",
+  "url": "https://<cloudfront-domain>/media/clv3kb2cp4ar6s9xtb0uz3v2d.webp"
+}
+```
+Errores: `400 VALIDATION_ERROR` · `401 UNAUTHORIZED` · `413 PAYLOAD_TOO_LARGE` (> 8 MB) · `415 UNSUPPORTED_MEDIA_TYPE` (no jpeg/png/webp) · `429 RATE_LIMITED`.
+
 ### POST /api/v1/images
 Sube la imagen de un post. Petición `multipart/form-data` con un único campo `image` (archivo). Formatos: JPEG, PNG o WebP; máx 8 MB.
 
@@ -443,11 +462,11 @@ Errores: `404 IMAGE_NOT_FOUND` (id inexistente o con formato inválido).
 | POST | `/auth/login` | público | 200 | 400, 401 |
 | GET | `/auth/me` | Bearer | 200 | 401 |
 | GET | `/feed?post_type&cursor&limit` | Bearer | 200 | 401 |
-| POST | `/posts` | Bearer | 201 | 400, 404 |
+| POST | `/posts` | Bearer | 201 | 400, 404, 429 |
 | GET | `/posts/{id}` | Bearer | 200 | 404 |
 | DELETE | `/posts/{id}` | Bearer | 204 | 403, 404 |
 | GET | `/posts/{id}/comments?cursor` | Bearer | 200 | 404 |
-| POST | `/posts/{id}/comments` | Bearer | 201 | 400, 404 |
+| POST | `/posts/{id}/comments` | Bearer | 201 | 400, 404, 429 |
 | POST | `/posts/{id}/like` | Bearer | 201 | 404 |
 | DELETE | `/posts/{id}/like` | Bearer | 204 | 404 |
 | POST | `/analysis` (multipart) | Bearer | 200/202 | 400, 413, 415, 422, 429 |
@@ -458,7 +477,8 @@ Errores: `404 IMAGE_NOT_FOUND` (id inexistente o con formato inválido).
 | GET | `/products?q=` | Bearer | 200 | 400 |
 | POST | `/products/{id}/verify` | Bearer | 200 | 400, 404 |
 | GET | `/products/{id}/alternatives` | Bearer | 200 | 404 |
-| POST | `/images` (multipart) | Bearer | 201 | 400, 401, 413, 415 |
+| POST | `/images/presign` | Bearer | 200 | 400, 401, 413, 415, 429 |
+| POST | `/images` (multipart) | Bearer | 201 | 400, 401, 413, 415, 429 |
 | GET | `/images/{image_id}` | público | 200 (bytes) | 404 |
 | GET | `/products/{id}/explanation` | Bearer | 200 | 401, 404 |
 | POST | `/ingredients/explain` | Bearer | 200 | 400, 401 |
