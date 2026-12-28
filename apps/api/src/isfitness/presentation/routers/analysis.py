@@ -36,8 +36,9 @@ _BARCODE_RE = re.compile(r"[0-9]{8,14}")
 
 @router.post("")
 async def analyze_photo(
-    image: UploadFile = File(...),
+    image: UploadFile | None = File(None),
     barcode: str | None = Form(None),
+    ocr_text: str | None = Form(None),
     force_ocr: bool = Form(False),
     user_id: str = Depends(get_token_user_id),
     analyze: AnalyzeProductPhoto = Depends(get_analyze_product_photo),
@@ -51,16 +52,37 @@ async def analyze_photo(
                     "El código de barras debe contener entre 8 y 14 dígitos"
                 )
             cleaned_barcode = candidate
-    data, content_type = await read_validated_image(image)
+    cleaned_ocr_text: str | None = None
+    if ocr_text is not None:
+        candidate_ocr = ocr_text.strip()
+        if len(candidate_ocr) > 10000:
+            raise BusinessValidationError(
+                "El texto OCR supera el límite permitido de 10000 caracteres"
+            )
+        if candidate_ocr:
+            cleaned_ocr_text = candidate_ocr
+    if image is None and cleaned_ocr_text is None and cleaned_barcode is None:
+        raise BusinessValidationError(
+            "Debes proporcionar una imagen, texto OCR o un código de barras"
+        )
+    data: bytes | None = None
+    content_type = "image/jpeg"
+    if image is not None:
+        data, content_type = await read_validated_image(image)
     dto: AnalysisDTO = await analyze.execute(
         image=data,
         content_type=content_type,
         barcode=cleaned_barcode,
         force_ocr=force_ocr,
         actor_id=user_id,
+        ocr_text=cleaned_ocr_text,
     )
     schema = analysis_to_schema(dto)
-    status_code = 200 if (dto.cached or dto.requires_confirmation) else 202
+    status_code = (
+        202
+        if (dto.status == "queued" or not (dto.cached or dto.requires_confirmation))
+        else 200
+    )
     return JSONResponse(
         status_code=status_code,
         content=schema.model_dump(mode="json"),

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -75,21 +76,23 @@ class FreeOcrPipeline:
         image: bytes,
         content_type: str = "image/jpeg",
     ) -> PipelineOutput:
-        barcode = self._barcode_reader.read(image)
-        phash = self._hasher(image)
-        embedding = self._embedder.embed(image)
+        barcode = await asyncio.to_thread(self._barcode_reader.read, image)
+        phash = await asyncio.to_thread(self._hasher, image)
+        embedding = await asyncio.to_thread(self._embedder.embed, image)
         model_version = self._embedder.model_version
-        regions = self._region_detector.detect(image)
+        regions = await asyncio.to_thread(self._region_detector.detect, image)
         ocr_lines: list[OcrLine] = []
         ocr_regions = [region for region in regions if region.label != "barcode"]
         if not ocr_regions:
-            processed = self._preprocessor(image, None)
-            ocr_lines.extend(self._ocr_engine.extract_lines(processed))
+            processed = await asyncio.to_thread(self._preprocessor, image, None)
+            lines = await asyncio.to_thread(self._ocr_engine.extract_lines, processed)
+            ocr_lines.extend(lines)
         else:
             for region in ocr_regions:
                 bbox = None if region.bbox == (0, 0, 0, 0) else region.bbox
-                processed = self._preprocessor(image, bbox)
-                ocr_lines.extend(self._ocr_engine.extract_lines(processed))
+                processed = await asyncio.to_thread(self._preprocessor, image, bbox)
+                lines = await asyncio.to_thread(self._ocr_engine.extract_lines, processed)
+                ocr_lines.extend(lines)
         mean_confidence = (
             sum(line.confidence for line in ocr_lines) / len(ocr_lines)
             if ocr_lines

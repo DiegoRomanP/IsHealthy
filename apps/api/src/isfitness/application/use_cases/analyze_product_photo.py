@@ -1,11 +1,17 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
-from isfitness.application.dtos import AnalysisDTO, VisualCandidateDTO
-from isfitness.application.errors import AlreadyExistsError
+from isfitness.application.dtos import (
+    AnalysisDTO,
+    AnalysisProductRefDTO,
+    NutritionDTO,
+    VisualCandidateDTO,
+)
+from isfitness.application.errors import AlreadyExistsError, ExtractionFailedError
 from isfitness.application.mappers import build_analysis_dto
 from isfitness.domain.entities.analysis_job import AnalysisJob, VisualCandidate
 from isfitness.domain.entities.claim_alert import ClaimAlert
@@ -14,6 +20,7 @@ from isfitness.domain.ids import new_id
 from isfitness.domain.ports.cache import AnalysisCache
 from isfitness.domain.ports.clock import Clock
 from isfitness.domain.ports.extractor import ExtractedProductData, ProductExtractor
+from isfitness.domain.ports.job_queue import AnalysisJobPayload, AnalysisJobQueue
 from isfitness.domain.ports.open_food_facts import OpenFoodFactsClient
 from isfitness.domain.ports.repositories import (
     AnalysisJobRepository,
@@ -23,6 +30,7 @@ from isfitness.domain.ports.repositories import (
 from isfitness.domain.ports.storage import ImageStorage
 from isfitness.domain.ports.vision_pipeline import (
     BarcodeReader,
+    OcrLine,
     PerceptualHasher,
     VisualEmbedder,
 )
@@ -33,6 +41,7 @@ from isfitness.domain.ports.visual_index import (
 from isfitness.domain.scoring.claims_auditor import audit_claims, extract_front_claims
 from isfitness.domain.scoring.engine import score as score_product
 from isfitness.domain.scoring.fingerprint import compute_fingerprint
+from isfitness.domain.scoring.label_parser import parse_ocr_label
 from isfitness.domain.scoring.matching import match_ingredients
 from isfitness.domain.scoring.nova import classify_nova
 
@@ -51,6 +60,9 @@ OCR_DISCLAIMER = (
 BARCODE_DISCLAIMER = (
     "Producto identificado por código de barras. Verifica la etiqueta por posibles "
     "reformulaciones."
+)
+QUEUED_DISCLAIMER = (
+    "Red lenta o procesamiento en curso. Te avisaremos al completar."
 )
 
 
@@ -87,6 +99,8 @@ class AnalyzeProductPhoto:
         visual_embedder: VisualEmbedder | None = None,
         visual_index: VisualIndexRepository | None = None,
         jobs: AnalysisJobRepository | None = None,
+        job_queue: AnalysisJobQueue | None = None,
+        cloud_timeout_s: float = 6.0,
         visual_high_threshold: float = VISUAL_HIGH_THRESHOLD,
         visual_candidate_threshold: float = VISUAL_CANDIDATE_THRESHOLD,
         on_stage_complete: Callable[[str], None] | None = None,
@@ -104,6 +118,8 @@ class AnalyzeProductPhoto:
         self._visual_embedder = visual_embedder
         self._visual_index = visual_index
         self._jobs = jobs
+        self._job_queue = job_queue
+        self._cloud_timeout_s = cloud_timeout_s
         self._visual_high_threshold = visual_high_threshold
         self._visual_candidate_threshold = visual_candidate_threshold
         self._on_stage_complete = on_stage_complete
@@ -112,15 +128,22 @@ class AnalyzeProductPhoto:
     async def execute(
         self,
         *,
-        image: bytes,
-        content_type: str,
+        image: bytes | None = None,
+        content_type: str = "image/jpeg",
         barcode: str | None = None,
         force_ocr: bool = False,
         actor_id: str | None = None,
+        ocr_text: str | None = None,
     ) -> AnalysisDTO:
-        image_hash = hashlib.sha256(image).hexdigest()
+        cleaned_ocr_text = ocr_text.strip() if ocr_text and ocr_text.strip() else None
+        if image is not None:
+            image_hash = hashlib.sha256(image).hexdigest()
+        elif cleaned_ocr_text is not None:
+            image_hash = hashlib.sha256(cleaned_ocr_text.encode("utf-8")).hexdigest()
+        else:
+            image_hash = ""
 
-        if not force_ocr:
+        if image is not None and not force_ocr:
             cached_fingerprint = await self._cache.get_fingerprint(image_hash)
             if cached_fingerprint is not None:
                 cached_dto = await self._get_cached_analysis(cached_fingerprint)
@@ -128,7 +151,7 @@ class AnalyzeProductPhoto:
                     self._record_stage("cache")
                     return self._ensure_disclaimer(cached_dto)
 
-        image_phash = self._compute_phash(image)
+        image_phash = self._compute_phash(image) if image is not None else None
         if not force_ocr and image_phash is not None and self._visual_index is not None:
             phash_matches = await self._visual_index.find_by_phash(
                 image_phash, max_hamming_distance=4
@@ -174,9 +197,24 @@ class AnalyzeProductPhoto:
                 except Exception:
                     extracted = None
 
-        embedding = self._compute_embedding(image)
+        used_ocr_text = False
+        if extracted is None and cleaned_ocr_text is not None:
+            lines = [
+                OcrLine(text=line.strip(), confidence=0.9, bbox=(0, 0, 0, 0))
+                for line in cleaned_ocr_text.splitlines()
+                if line.strip()
+            ]
+            extracted = parse_ocr_label(lines)
+            used_ocr_text = True
+
+        embedding = (
+            self._compute_embedding(image)
+            if image is not None and not used_ocr_text
+            else None
+        )
         if (
             extracted is None
+            and image is not None
             and not force_ocr
             and embedding is not None
             and self._visual_index is not None
@@ -194,7 +232,31 @@ class AnalyzeProductPhoto:
                 return visual_dto
 
         if extracted is None:
-            extracted = await self._extractor.extract(image, content_type)
+            if image is None:
+                raise ExtractionFailedError(
+                    "No se encontró el producto por código de barras y no se proporcionó imagen ni texto OCR."
+                )
+            try:
+                extracted = await asyncio.wait_for(
+                    self._extractor.extract(image, content_type),
+                    timeout=self._cloud_timeout_s,
+                )
+            except asyncio.TimeoutError as exc:
+                if (
+                    self._jobs is not None
+                    and self._job_queue is not None
+                    and actor_id is not None
+                ):
+                    return await self._enqueue_timeout_fallback(
+                        image=image,
+                        content_type=content_type,
+                        barcode=resolved_barcode,
+                        force_ocr=force_ocr,
+                        actor_id=actor_id,
+                    )
+                raise ExtractionFailedError(
+                    "El análisis superó el tiempo máximo permitido. Intenta de nuevo."
+                ) from exc
 
         fingerprint = compute_fingerprint(
             extracted.name,
@@ -207,9 +269,10 @@ class AnalyzeProductPhoto:
         if not force_ocr:
             cached_dto = await self._get_cached_analysis(fingerprint)
             if cached_dto is not None:
-                await self._cache.set_fingerprint(
-                    image_hash, fingerprint, ANALYSIS_CACHE_TTL_SECONDS
-                )
+                if image_hash:
+                    await self._cache.set_fingerprint(
+                        image_hash, fingerprint, ANALYSIS_CACHE_TTL_SECONDS
+                    )
                 self._record_stage("cache")
                 return self._ensure_disclaimer(cached_dto, default=disclaimer)
 
@@ -278,13 +341,14 @@ class AnalyzeProductPhoto:
                 ),
             )
 
-        saved_key = await self._storage.save_image(image, content_type)
-        await self._try_index_embedding(
-            product_id=product.id,
-            image_id=(saved_key or product.id)[-25:],
-            image_phash=image_phash,
-            embedding=embedding,
-        )
+        if image is not None and not used_ocr_text:
+            saved_key = await self._storage.save_image(image, content_type)
+            await self._try_index_embedding(
+                product_id=product.id,
+                image_id=(saved_key or product.id)[-25:],
+                image_phash=image_phash,
+                embedding=embedding,
+            )
         dto = build_analysis_dto(product, cached=False).model_copy(
             update={
                 "disclaimer": disclaimer,
@@ -302,16 +366,70 @@ class AnalyzeProductPhoto:
             dto=dto,
         )
 
-    def _resolve_barcode(self, image: bytes, barcode: str | None) -> str | None:
+    def _resolve_barcode(self, image: bytes | None, barcode: str | None) -> str | None:
         if barcode and barcode.strip():
             return barcode.strip()
-        if self._barcode_reader is None:
+        if image is None or self._barcode_reader is None:
             return None
         try:
             detected = self._barcode_reader.read(image)
         except Exception:
             return None
         return detected.strip() if detected and detected.strip() else None
+
+    async def _enqueue_timeout_fallback(
+        self,
+        *,
+        image: bytes,
+        content_type: str,
+        barcode: str | None,
+        force_ocr: bool,
+        actor_id: str,
+    ) -> AnalysisDTO:
+        assert self._jobs is not None and self._job_queue is not None
+        saved_key = await self._storage.save_image(image, content_type)
+        now = self._clock.now()
+        job = AnalysisJob(
+            id=new_id(),
+            user_id=actor_id,
+            status="queued",
+            image_id=(saved_key or new_id())[-25:],
+            barcode=barcode,
+            result_product_id=None,
+            candidate_products=(),
+            ocr_provider=None,
+            latency_ms=None,
+            error_code=None,
+            created_at=now,
+            updated_at=now,
+        )
+        created = await self._jobs.add(job)
+        await self._job_queue.enqueue(
+            AnalysisJobPayload(
+                job_id=created.id,
+                user_id=actor_id,
+                image_id=created.image_id,
+                content_type=content_type,
+                barcode=barcode,
+                force_ocr=force_ocr,
+            )
+        )
+        return AnalysisDTO(
+            fingerprint="",
+            product=AnalysisProductRefDTO(id="", name="Análisis en curso", brand=None),
+            ingredients=[],
+            nutrition=NutritionDTO(),
+            score=0,
+            classification="pendiente",
+            warnings=[],
+            cached=False,
+            barcode=barcode,
+            recognition_source="ocr_fast",
+            image_id=created.image_id,
+            job_id=created.id,
+            status="queued",
+            disclaimer=QUEUED_DISCLAIMER,
+        )
 
     def _compute_phash(self, image: bytes) -> int | None:
         if self._phasher is None:
@@ -498,9 +616,10 @@ class AnalyzeProductPhoto:
             await self._cache.set_analysis(
                 fingerprint, _serialize_dto(dto), ANALYSIS_CACHE_TTL_SECONDS
             )
-            await self._cache.set_fingerprint(
-                image_hash, fingerprint, ANALYSIS_CACHE_TTL_SECONDS
-            )
+            if image_hash:
+                await self._cache.set_fingerprint(
+                    image_hash, fingerprint, ANALYSIS_CACHE_TTL_SECONDS
+                )
         return dto
 
     async def _build_new_product(
