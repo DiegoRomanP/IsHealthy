@@ -34,6 +34,7 @@ export interface ImageInput {
 export interface AnalyzeImageOptions {
   barcode?: string;
   forceOcr?: boolean;
+  ocrText?: string;
 }
 
 export interface ConfirmVisualMatchResponse {

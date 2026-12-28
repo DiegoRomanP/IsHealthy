@@ -71,6 +71,7 @@ export interface SearchParams extends ListParams {
 export interface AnalyzeOptions {
   barcode?: string;
   forceOcr?: boolean;
+  ocrText?: string;
 }
 
 export interface ConfirmVisualMatchResponse {

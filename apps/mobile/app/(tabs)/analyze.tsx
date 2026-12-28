@@ -12,9 +12,10 @@ import { ProductMetaBadges } from '../../src/components/ui/ProductMetaBadges';
 import { ScoreBadge } from '../../src/components/ui/ScoreBadge';
 import { ScoreGauge } from '../../src/components/ui/ScoreGauge';
 import { useAnalyze, useConfirmVisualMatch } from '../../src/features/analyze/hooks';
-import { compressToWebP } from '../../src/lib/image';
+import { compressForNetwork } from '../../src/lib/image';
 import { recognitionSourceLabels } from '../../src/lib/labels';
 import { classificationLabels } from '../../src/lib/score';
+import { getLastRttMs } from '../../src/services/api';
 import { errorMessage, type ImageInput } from '../../src/services/backend';
 import {
   DEFAULT_RECOGNITION_DISCLAIMER,
@@ -27,6 +28,33 @@ import {
 import { colors, radius, spacing } from '../../src/styles/theme';
 
 type Stage = 'idle' | 'camera' | 'preview' | 'result';
+
+const LOCAL_OCR_TIMEOUT_MS = 2500;
+const SLOW_NETWORK_RTT_MS = 1800;
+
+let consecutiveOcrTimeouts = 0;
+let slowOcrDevice = false;
+
+class TimeBudgetExceededError extends Error {
+  constructor() {
+    super('LOCAL_OCR_TIMEOUT');
+    this.name = 'TimeBudgetExceededError';
+  }
+}
+
+async function runWithTimeBudget<T>(task: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TimeBudgetExceededError()), timeoutMs);
+  });
+  try {
+    return await Promise.race([task, timeoutPromise]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
 
 const BARCODE_TYPES: Array<'ean13' | 'ean8' | 'upc_a' | 'upc_e'> = [
   'ean13',
@@ -46,6 +74,7 @@ export default function AnalyzePage(): JSX.Element {
   const [image, setImage] = useState<ImageInput | null>(null);
   const [barcode, setBarcode] = useState('');
   const [result, setResult] = useState<AnalysisResponse | null>(null);
+  const [statusText, setStatusText] = useState('Refinando en la nube...');
   const analyze = useAnalyze();
   const confirmMatch = useConfirmVisualMatch();
 
@@ -67,21 +96,44 @@ export default function AnalyzePage(): JSX.Element {
     }
   };
 
-  const submitAnalysis = (targetImage: ImageInput, forceOcr = false): void => {
+  const submitAnalysis = (
+    targetImage: ImageInput,
+    forceOcr = false,
+    localOcrTask?: () => Promise<string | undefined>,
+  ): void => {
     const trimmedBarcode = barcode.trim();
+    const slowNetwork = getLastRttMs() > SLOW_NETWORK_RTT_MS;
     void (async () => {
+      let ocrText: string | undefined;
+      if (!slowOcrDevice && localOcrTask !== undefined) {
+        setStatusText('Leyendo etiqueta...');
+        try {
+          ocrText = await runWithTimeBudget(localOcrTask(), LOCAL_OCR_TIMEOUT_MS);
+          consecutiveOcrTimeouts = 0;
+        } catch (error) {
+          if (error instanceof TimeBudgetExceededError) {
+            consecutiveOcrTimeouts += 1;
+            if (consecutiveOcrTimeouts >= 2) {
+              slowOcrDevice = true;
+            }
+          }
+        }
+      }
+      setStatusText('Refinando en la nube...');
       try {
-        const compressed = await compressToWebP(targetImage);
+        const compressed = await compressForNetwork(targetImage, { slowNetwork });
         analyze.mutate({
           image: compressed,
           barcode: trimmedBarcode || undefined,
           forceOcr,
+          ocrText,
         });
       } catch {
         analyze.mutate({
           image: targetImage,
           barcode: trimmedBarcode || undefined,
           forceOcr,
+          ocrText,
         });
       }
     })();
@@ -89,6 +141,9 @@ export default function AnalyzePage(): JSX.Element {
 
   useEffect(() => {
     if (analyze.data !== undefined) {
+      if (analyze.data.status === 'queued') {
+        setStatusText('Procesando en segundo plano...');
+      }
       setResult(analyze.data);
       setStage('result');
     }
@@ -183,6 +238,7 @@ export default function AnalyzePage(): JSX.Element {
             image={image}
             barcode={barcode}
             analyzing={analyze.isPending}
+            statusText={statusText}
             error={analyze.error !== null ? errorMessage(analyze.error) : null}
             onAnalyze={() => submitAnalysis(image)}
             onRetake={() => setStage('idle')}
@@ -358,6 +414,7 @@ interface PreviewStageProps {
   image: ImageInput;
   barcode: string;
   analyzing: boolean;
+  statusText: string;
   error: string | null;
   onAnalyze: () => void;
   onRetake: () => void;
@@ -367,11 +424,19 @@ function PreviewStage({
   image,
   barcode,
   analyzing,
+  statusText,
   error,
   onAnalyze,
   onRetake,
 }: PreviewStageProps): JSX.Element {
-  if (analyzing) return <PageSpinner />;
+  if (analyzing) {
+    return (
+      <View style={styles.analyzingWrap}>
+        <PageSpinner />
+        <Text style={styles.statusText}>{statusText}</Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.stageGap}>
       <Image source={{ uri: image.uri }} style={styles.preview} contentFit="cover" />
@@ -427,6 +492,12 @@ function ResultStage({
 
   return (
     <View style={styles.stageGap}>
+      {response.status === 'queued' ? (
+        <View style={styles.queuedBanner} accessibilityRole="alert">
+          <Text style={styles.queuedText}>Procesando en segundo plano...</Text>
+        </View>
+      ) : null}
+
       {showDisclaimerBanner ? (
         <VisualDisclaimerBanner
           disclaimer={analysis.disclaimer ?? DEFAULT_RECOGNITION_DISCLAIMER}
@@ -704,6 +775,16 @@ const styles = StyleSheet.create({
   },
   barcodeChipText: { fontSize: 12, fontWeight: '600', color: colors.ok },
   error: { color: colors.bad, fontSize: 14 },
+  analyzingWrap: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
+  statusText: { fontSize: 14, fontWeight: '600', color: colors.textMuted, textAlign: 'center' },
+  queuedBanner: {
+    backgroundColor: colors.okSoft,
+    borderColor: colors.ok,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    padding: spacing.md,
+  },
+  queuedText: { fontSize: 13, fontWeight: '600', color: colors.ok, textAlign: 'center' },
   disclaimerBanner: {
     backgroundColor: colors.warnSoft,
     borderColor: colors.warn,
