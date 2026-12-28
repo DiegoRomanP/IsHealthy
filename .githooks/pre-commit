@@ -1,7 +1,16 @@
 #!/usr/bin/env sh
 set -e
 
-staged=$(git diff --cached --name-only -- apps/web/src/)
-if [ -n "$staged" ]; then
+staged_web=$(git diff --cached --name-only -- apps/web/src/)
+if [ -n "$staged_web" ]; then
   node apps/web/scripts/check-ui-rules.mjs
+fi
+
+staged_backend=$(git diff --cached --name-only -- apps/api/ apps/media-processor/ apps/ocr-worker/ infra/aws/ apps/mobile/src/services/ apps/web/src/services/ .plans/)
+if [ -n "$staged_backend" ]; then
+  if [ -x apps/api/.venv/bin/python ]; then
+    apps/api/.venv/bin/python scripts/check_backend_standards.py --staged
+  else
+    python3 scripts/check_backend_standards.py --staged
+  fi
 fi
